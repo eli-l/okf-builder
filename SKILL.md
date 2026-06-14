@@ -1,40 +1,27 @@
 ---
-name: "okf-builder"
-description: "Author, read, and validate OKF (Open Knowledge Format) bundles — directories of markdown + YAML frontmatter for agent-readable knowledge."
+name: okf-builder
+description: Authors, reads, and validates OKF (Open Knowledge Format) v0.1 bundles — directories of markdown files with YAML frontmatter used as agent-readable knowledge catalogs. Use when the user creates, edits, traverses, indexes, logs, or validates an OKF bundle, knowledge catalog, or agent-readable wiki, or mentions OKF, knowledge bundles, concepts, index.md, or log.md.
 ---
 
 # okf-builder
 
-Author, read, and validate **OKF (Open Knowledge Format) v0.1** bundles — directories of markdown files with YAML frontmatter that capture knowledge (metadata, context, curated insight around data and systems) in a human- and agent-friendly form.
+An Agent Skills–compatible procedure for working with **OKF (Open Knowledge Format) v0.1** bundles.
 
-Source spec: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
+Spec: <https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md>
 
-## When to use this skill
-
-- User asks to create an OKF bundle, knowledge catalog, or agent-readable wiki
-- User asks to add a concept, document a table/API/metric, or capture a playbook/runbook as OKF
-- User asks to read, traverse, or summarize an existing OKF bundle
-- User asks to (re)generate `index.md` from frontmatter
-- User asks to update `log.md` with a change
-- User asks to validate a bundle against OKF v0.1 conformance
-
-Skip for: arbitrary README authoring, domain-specific schemas (Avro/Protobuf/OpenAPI — OKF references, doesn't replace).
-
-## OKF at a glance (v0.1)
+## OKF in 30 seconds
 
 - **Bundle** = directory tree of `.md` files. Unit of distribution.
-- **Concept** = one `.md` file. Concept ID = path without `.md` (e.g. `tables/users`).
+- **Concept** = one `.md` file. Concept ID = its path minus `.md` (e.g. `tables/users`).
 - **Frontmatter** = YAML block delimited by `---` lines.
-  - **Required**: `type` (non-empty string)
-  - **Recommended**: `title`, `description`, `resource`, `tags`, `timestamp` (ISO 8601)
-  - Producer-defined extra keys are allowed; consumers preserve them.
-- **Body** = free-form markdown after frontmatter.
-  - Conventional sections when applicable: `# Schema`, `# Examples`, `# Citations`.
-  - Prefer structural markdown (headings, lists, tables, code blocks) over prose.
+  - Required: `type` (non-empty string)
+  - Recommended: `title`, `description`, `resource`, `tags`, `timestamp` (ISO 8601)
+  - Producer-defined extra keys allowed; preserve on round-trip.
+- **Body** = free-form markdown after frontmatter. Conventional sections when applicable: `# Schema`, `# Examples`, `# Citations`.
 - **Reserved filenames** (any level): `index.md`, `log.md` — never use as concept names.
 - **Links**: prefer bundle-relative (`/tables/orders.md`) for move-stability. Relative also OK.
-- **Permissive consumption**: must NOT reject on unknown `type`, broken links, missing `index.md`, unknown frontmatter keys.
-- **Versioning**: bundle declares `okf_version: "0.1"` in root `index.md` frontmatter (the only place `index.md` may carry frontmatter).
+- **Permissive consumption**: never reject on unknown `type`, broken links, missing `index.md`, unknown frontmatter keys.
+- **Versioning**: declare `okf_version: "0.1"` in the root `index.md` frontmatter (the only place `index.md` may carry frontmatter).
 
 ## Default bundle layout
 
@@ -48,7 +35,7 @@ Skip for: arbitrary README authoring, domain-specific schemas (Avro/Protobuf/Ope
 └── ...
 ```
 
-Pick a directory structure that matches the domain. Common groupings: `tables/`, `playbooks/`, `metrics/`, `apis/`, `datasets/`, `services/`, `runbooks/`, `pipelines/`, `dashboards/`.
+Pick groupings that match the domain: `tables/`, `playbooks/`, `metrics/`, `apis/`, `datasets/`, `services/`, `runbooks/`, `pipelines/`, `dashboards/`.
 
 ## Canonical concept template
 
@@ -57,9 +44,9 @@ Pick a directory structure that matches the domain. Common groupings: `tables/`,
 type: <Type Name>            # REQUIRED — short, self-explanatory
 title: <Display Name>        # RECOMMENDED
 description: <One sentence>  # RECOMMENDED — used in index.md, search, previews
-resource: <Canonical URI>    # OPTIONAL — link to underlying asset (skip for abstract ideas)
+resource: <Canonical URI>    # OPTIONAL — link to underlying asset
 tags: [<tag>, <tag>]         # OPTIONAL
-timestamp: <ISO 8601>        # OPTIONAL — last meaningful change, UTC with Z preferred
+timestamp: <ISO 8601>        # OPTIONAL — UTC with Z preferred
 # ... other producer-defined keys OK
 ---
 
@@ -72,7 +59,7 @@ timestamp: <ISO 8601>        # OPTIONAL — last meaningful change, UTC with Z p
 
 When the user asks to add a concept to a bundle:
 
-1. **Locate the bundle** (ask if unknown; check workspace, recent repos, or `~/.openclaw/workspace`).
+1. **Locate the bundle** (ask if unknown; check workspace, recent repos).
 2. **Pick a `type`** that matches the kind. Use self-explanatory values:
    - `BigQuery Table`, `BigQuery Dataset`, `API Endpoint`, `Playbook`, `Metric`, `Reference`, `Service`, `Pipeline`, `Dashboard`, `Runbook`, `Schema`, `Concept`
    - If nothing fits, **invent one** — consumers tolerate unknown types.
@@ -85,17 +72,13 @@ When the user asks to add a concept to a bundle:
 
 ## Reading workflow
 
-When asked to summarize, find, or traverse an OKF bundle:
+When asked to summarize, find, or traverse a bundle:
 
 1. **Find the root**: look for `index.md` with `okf_version` frontmatter, or treat the top-level dir as the bundle.
 2. **Read `index.md` first** at each level — progressive disclosure, do not enumerate the tree.
-3. **Follow links** in concept bodies. Bundle-relative `/path/to/x.md` resolves to `<bundle_root>/path/to/x.md`.
-4. **Tolerate**:
-   - Unknown `type` values → render as generic concept, don't fail
-   - Broken links → mark as TODO, don't error
-   - Missing `index.md` → synthesize on the fly from directory listing + frontmatter descriptions
-   - Missing optional frontmatter fields
-5. **Cite the concept** by its ID (path without `.md`) in any output.
+3. **Follow links**. Bundle-relative `/path/to/x.md` resolves to `<bundle_root>/path/to/x.md`.
+4. **Tolerate**: unknown `type` values, broken links, missing `index.md`, missing optional fields.
+5. **Cite by concept ID** (path without `.md`) in any output.
 
 ## Index generation
 
@@ -103,8 +86,8 @@ When asked to (re)generate `index.md` in a directory:
 
 1. List all `.md` files except reserved (`index.md`, `log.md`).
 2. Read each file's frontmatter (skip parse errors, log them).
-3. For each subdirectory containing an `index.md`, list it as a grouped section.
-4. Group by `type` value (alphabetical); subdirectory entries last.
+3. List subdirectories containing an `index.md` last, as a grouped section.
+4. Group by `type` value (alphabetical).
 5. Format per OKF §6:
 
 ```markdown
@@ -115,7 +98,7 @@ When asked to (re)generate `index.md` in a directory:
 
 # Subdirectories
 
-* [subdir/](subdir/) — short description (synthesize from subdir's index.md or first paragraph)
+* [subdir/](subdir/) — short description
 ```
 
 6. If generating the **bundle-root** `index.md`, include a frontmatter block with `okf_version: "0.1"` (the only place `index.md` may carry frontmatter).
@@ -126,7 +109,7 @@ When asked to update `log.md`:
 
 1. Find the appropriate `log.md` — usually bundle root, but may be a subdir for narrow scope.
 2. Use today's date in ISO format (`YYYY-MM-DD`) as the section heading.
-3. Append entries **newest first** within the date. Each entry:
+3. Append entries **newest first** within the date:
 
 ```
 * **<Action>**: <prose>. [<concept title>](/path/to/concept.md)
@@ -137,20 +120,23 @@ When asked to update `log.md`:
 
 ## Validation workflow
 
-When asked to validate against OKF v0.1 conformance (§10):
+When asked to validate a bundle against OKF v0.1 conformance (§10):
 
-Check only the **hard** requirements — everything else is soft guidance:
+```bash
+scripts/validate.sh <bundle>
+```
+
+Hard requirements only — everything else is soft guidance:
 
 - [ ] Every non-reserved `.md` file has parseable YAML frontmatter.
 - [ ] Every frontmatter has a non-empty `type` field.
-- [ ] If `index.md` is present, its structure follows §6 (no body frontmatter except root `okf_version`).
-- [ ] If `log.md` is present, its structure follows §7 (ISO date headings, entries newest first).
+- [ ] `index.md` / `log.md` (when present) follow §6 / §7.
 - [ ] No concept uses a reserved filename.
 
 **Do NOT reject** for: missing optional fields, unknown `type`, unknown extra frontmatter keys, broken cross-links, missing `index.md`, missing `log.md`.
 
 Report findings as:
-- ❌ **Hard violations** (list file + reason)
+- ❌ **Hard violations** (file + reason)
 - ⚠️ **Soft suggestions** (count + brief list)
 
 ## Common pitfalls
@@ -158,62 +144,22 @@ Report findings as:
 - **Frontmatter delimiters**: must be `---` on its own line, both opening and closing. One missing hyphen breaks YAML parsing.
 - **Reserved filenames**: never use `index.md` or `log.md` as concept names.
 - **Relative links drift**: use bundle-relative `/path/...` so links survive intra-subdir moves.
-- **Timestamps**: ISO 8601 with timezone (UTC `Z` preferred). No `timestamp` is fine — but if present, format strictly.
+- **Timestamps**: ISO 8601 with timezone (UTC `Z` preferred). Strictly formatted if present.
 - **Empty `type`**: invalid. Use `Concept` as a safe default for abstract ideas.
 - **Frontmatter in body index.md**: forbidden except at bundle root (where `okf_version` is allowed).
-- **No central schema**: types are free-form. Don't look them up — pick what fits.
+- **No central schema**: types are free-form. Pick what fits; don't look them up.
 
-## Minimum-viable example
+## Scripts
 
-```markdown
-# <bundle>/services/inventory.md
+Level 3 resources — Claude runs these via bash; code never enters the context window.
 
----
-type: Service
-title: Inventory Service
-description: Tracks stock levels and reservations for the warehouse.
-resource: https://example.com/services/inventory
-tags: [inventory, warehouse]
-timestamp: 2026-06-14T06:00:00Z
----
+| Script | Purpose |
+|---|---|
+| `scripts/validate.sh <bundle>` | Check hard conformance to OKF §10 |
+| `scripts/regenerate-index.sh <dir>` | Synthesize `index.md` from frontmatter (uses `yq`) |
+| `scripts/check-links.sh <bundle>` | Find broken bundle-relative links |
 
-# API
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| `GET` | `/stock/{sku}` | Current quantity. |
-| `POST` | `/reservations` | Reserve N units. |
-
-# Examples
-
-```bash
-curl https://example.com/stock/FLM-petg-black-175
-```
-
-# Citations
-
-[1] [Service docs](https://example.com/docs/inventory)
-```
-
-## Quick commands
-
-```bash
-# Count concepts in a bundle
-find <bundle> -name '*.md' ! -name 'index.md' ! -name 'log.md' | wc -l
-
-# List all types in use, with counts
-grep -rh '^type:' <bundle> | sort | uniq -c | sort -rn
-
-# Find broken bundle-relative links
-grep -rEho '\]\(/[^)]+\.md\)' <bundle> | tr -d ']()' | while read p; do
-  [ -f "<bundle>$p" ] || echo "BROKEN: $p"
-done
-
-# Validate frontmatter (requires yq)
-for f in $(find <bundle> -name '*.md' ! -name 'index.md' ! -name 'log.md'); do
-  yq -e '.type' "$f" >/dev/null 2>&1 || echo "MISSING type: $f"
-done
-```
+All scripts degrade gracefully when `yq` is not installed (fall back to `grep`-based parsing) and exit non-zero on hard violations only.
 
 ## Style
 
@@ -222,3 +168,10 @@ done
 - Always preserve unknown frontmatter keys (round-trip safety).
 - When generating, prefer a complete first pass and then refine, not line-by-line.
 - OKF is meant to be permissively consumed — when reading, never refuse; degrade gracefully.
+
+## Resources
+
+- **Spec**: <https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md>
+- **Agent Skills standard**: <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview>
+- **Authoring best practices**: <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
+- **Example bundle**: see `examples/example-bundle/`

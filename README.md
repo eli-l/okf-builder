@@ -1,6 +1,8 @@
 # okf-builder
 
-An [OpenClaw](https://github.com/openclaw/openclaw) skill for working with **OKF (Open Knowledge Format) v0.1** bundles — directories of markdown files with YAML frontmatter that capture knowledge (metadata, context, and curated insight around data and systems) in a form that is both human- and agent-friendly.
+An [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)–compatible skill for working with **OKF (Open Knowledge Format) v0.1** bundles — directories of markdown files with YAML frontmatter that capture knowledge (metadata, context, and curated insight around data and systems) in a form that is both human- and agent-friendly.
+
+Compatible with: [Claude Code](https://code.claude.com/docs/en/skills), the Claude API Skills API, [OpenClaw](https://github.com/openclaw/openclaw), and any other Agent Skills–compatible runtime.
 
 > 📖 OKF spec: [GoogleCloudPlatform/knowledge-catalog — `okf/SPEC.md`](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
 
@@ -18,25 +20,40 @@ An [OpenClaw](https://github.com/openclaw/openclaw) skill for working with **OKF
 
 ```
 .
-├── SKILL.md                 # The skill procedure (loaded by OpenClaw)
+├── SKILL.md                 # The skill procedure (loaded by Agent Skills runtimes)
 ├── README.md                # This file
 ├── LICENSE                  # MIT
-├── examples/
-│   └── example-bundle/      # A minimal valid OKF bundle produced by following the skill
-│       ├── index.md
-│       ├── log.md
-│       ├── services/
-│       │   ├── index.md
-│       │   └── inventory.md
-│       └── metrics/
-│           ├── index.md
-│           └── daily-active-users.md
-└── .gitignore
+├── scripts/                 # Level 3 resources — deterministic, run via bash
+│   ├── validate.sh              # Hard conformance check against OKF §10
+│   ├── regenerate-index.sh      # Synthesize index.md from frontmatter
+│   └── check-links.sh           # Find broken bundle-relative links
+└── examples/
+    └── example-bundle/      # A minimal valid OKF bundle produced by following the skill
+        ├── index.md
+        ├── log.md
+        ├── services/
+        │   ├── index.md
+        │   └── inventory.md
+        └── metrics/
+            ├── index.md
+            └── daily-active-users.md
 ```
 
 ## Quick start (as a skill)
 
-If you are running [OpenClaw](https://github.com/openclaw/openclaw), install this skill into your workspace:
+### Claude Code
+
+Drop the repo (or just the `SKILL.md` + `scripts/`) into `~/.claude/skills/okf-builder/`. Claude Code discovers it automatically.
+
+```bash
+git clone https://github.com/eli-l/okf-builder.git ~/.claude/skills/okf-builder
+```
+
+### Claude API
+
+Upload via the Skills API (`/v1/skills` endpoints). The skill ships in the standard Agent Skills directory format.
+
+### OpenClaw
 
 ```bash
 # from your openclaw workspace
@@ -44,12 +61,15 @@ mkdir -p skills
 cp -R /path/to/this/repo skills/okf-builder
 ```
 
-OpenClaw will pick up `SKILL.md` automatically. Trigger phrases that activate the skill include:
+### Triggers
+
+The `description` frontmatter field lists the phrases that activate the skill. Key triggers:
 
 - "create an OKF bundle" / "add a concept to <bundle>"
 - "validate this OKF bundle" / "is this conformant?"
 - "regenerate index.md" / "synthesize an index from frontmatter"
 - "log this change to log.md"
+- "knowledge catalog", "knowledge base", "agent-readable wiki"
 
 ## Quick start (the format, not the skill)
 
@@ -88,7 +108,9 @@ See [`SKILL.md`](./SKILL.md) for the full procedure, or [`examples/example-bundl
 
 ## Spec compliance
 
-`okf-builder` targets OKF **v0.1** (the version published at the time of writing). The validation workflow enforces only the **hard** requirements from spec §10:
+### OKF v0.1
+
+`okf-builder` targets OKF **v0.1**. The validation workflow (`scripts/validate.sh`) enforces only the **hard** requirements from spec §10:
 
 - Every non-reserved `.md` file has parseable YAML frontmatter
 - Every frontmatter has a non-empty `type` field
@@ -96,6 +118,20 @@ See [`SKILL.md`](./SKILL.md) for the full procedure, or [`examples/example-bundl
 - No concept uses a reserved filename
 
 Everything else (missing optional fields, unknown types, broken links, etc.) is treated as soft guidance.
+
+### Agent Skills standard
+
+This skill conforms to the [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) format:
+
+- ✅ `name` and `description` in YAML frontmatter, third-person, with trigger phrases
+- ✅ Body under 500 lines
+- ✅ Concise — assumes the agent is already capable
+- ✅ Progressive disclosure: `SKILL.md` is the overview; `scripts/` are Level 3 resources that run without entering the context window
+- ✅ Consistent terminology throughout
+- ✅ No time-sensitive information
+- ✅ Concrete examples and copy-paste-runnable scripts
+
+See [Authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) for the full standard.
 
 ## Why markdown + YAML frontmatter?
 

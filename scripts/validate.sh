@@ -48,8 +48,11 @@ fi
 echo "OKF v0.1 validation: $BUNDLE_ABS"
 echo "---"
 
-# Find all .md files
-mapfile -t ALL_MD < <(cd "$BUNDLE" && find . -name '*.md' -type f | sort)
+# Find all .md files. Avoid mapfile so the script works with macOS Bash 3.
+ALL_MD=()
+while IFS= read -r f; do
+  ALL_MD+=("$f")
+done < <(cd "$BUNDLE" && find . -name '*.md' -type f | sort)
 
 if [ ${#ALL_MD[@]} -eq 0 ]; then
   echo "⚠️  No .md files found."

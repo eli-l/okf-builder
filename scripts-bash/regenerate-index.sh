@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# legacy — see Makefile for the Go build
 # regenerate-index.sh — Synthesize index.md from a directory's contents.
 #
 # Groups concepts by their 'type' frontmatter field, lists subdirectories last.

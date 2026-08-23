@@ -23,10 +23,17 @@ Compatible with: [Claude Code](https://code.claude.com/docs/en/skills), the Clau
 ├── SKILL.md                 # The skill procedure (loaded by Agent Skills runtimes)
 ├── README.md                # This file
 ├── LICENSE                  # MIT
-├── scripts/                 # Level 3 resources — deterministic, run via bash
-│   ├── validate.sh              # Hard conformance check against OKF §10
-│   ├── regenerate-index.sh      # Synthesize index.md from frontmatter
-│   └── check-links.sh           # Find broken bundle-relative links
+├── Makefile                 # Builds the canonical Go tools into build/
+├── src/                     # Go source for the tools
+│   ├── cmd/
+│   │   ├── okf-validate/        # Hard conformance check against OKF §10
+│   │   ├── okf-regenerate-index/ # Synthesize index.md from frontmatter
+│   │   └── okf-check-links/      # Find broken bundle-relative links
+│   └── internal/             # Shared packages (frontmatter, bundle)
+├── scripts-bash/            # Legacy bash scripts (see Makefile for the Go build)
+│   ├── validate.sh
+│   ├── regenerate-index.sh
+│   └── check-links.sh
 └── examples/
     └── example-bundle/      # A minimal valid OKF bundle produced by following the skill
         ├── index.md
@@ -43,10 +50,11 @@ Compatible with: [Claude Code](https://code.claude.com/docs/en/skills), the Clau
 
 ### Claude Code
 
-Drop the repo (or just the `SKILL.md` + `scripts/`) into `~/.claude/skills/okf-builder/`. Claude Code discovers it automatically.
+Drop the repo (or just the `SKILL.md` + `scripts-bash/`) into `~/.claude/skills/okf-builder/`. Claude Code discovers it automatically.
 
 ```bash
 git clone https://github.com/eli-l/okf-builder.git ~/.claude/skills/okf-builder
+make        # build the Go tools into build/
 ```
 
 ### Claude API
@@ -110,7 +118,7 @@ See [`SKILL.md`](./SKILL.md) for the full procedure, or [`examples/example-bundl
 
 ### OKF v0.1
 
-`okf-builder` targets OKF **v0.1**. The validation workflow (`scripts/validate.sh`) enforces only the **hard** requirements from spec §10:
+`okf-builder` targets OKF **v0.1**. The validation workflow (`make okf-validate` → `build/okf-validate`) enforces only the **hard** requirements from spec §10:
 
 - Every non-reserved `.md` file has parseable YAML frontmatter
 - Every frontmatter has a non-empty `type` field
@@ -126,7 +134,7 @@ This skill conforms to the [Agent Skills](https://platform.claude.com/docs/en/ag
 - ✅ `name` and `description` in YAML frontmatter, third-person, with trigger phrases
 - ✅ Body under 500 lines
 - ✅ Concise — assumes the agent is already capable
-- ✅ Progressive disclosure: `SKILL.md` is the overview; `scripts/` are Level 3 resources that run without entering the context window
+- ✅ Progressive disclosure: `SKILL.md` is the overview; the Go tools in `build/` (built via `make`) run without entering the context window
 - ✅ Consistent terminology throughout
 - ✅ No time-sensitive information
 - ✅ Concrete examples and copy-paste-runnable scripts

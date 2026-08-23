@@ -123,7 +123,9 @@ When asked to update `log.md`:
 When asked to validate a bundle against OKF v0.1 conformance (§10):
 
 ```bash
-scripts/validate.sh <bundle>
+scripts-bash/validate.sh <bundle>
+# or, canonical Go build:
+make okf-validate && ./build/okf-validate <bundle>
 ```
 
 Hard requirements only — everything else is soft guidance:
@@ -149,17 +151,18 @@ Report findings as:
 - **Frontmatter in body index.md**: forbidden except at bundle root (where `okf_version` is allowed).
 - **No central schema**: types are free-form. Pick what fits; don't look them up.
 
-## Scripts
+## Tools
 
-Level 3 resources — Claude runs these via bash; code never enters the context window.
+The canonical implementation is a set of Go binaries built from `src/` via the repo `Makefile` into `build/`; the legacy bash scripts live in `scripts-bash/` and are kept for reference only.
 
-| Script | Purpose |
+| Tool | Purpose |
 |---|---|
-| `scripts/validate.sh <bundle>` | Check hard conformance to OKF §10 |
-| `scripts/regenerate-index.sh <dir>` | Synthesize `index.md` from frontmatter (uses `yq`) |
-| `scripts/check-links.sh <bundle>` | Find broken bundle-relative links |
+| `make` (all) | Build `build/okf-validate`, `build/okf-regenerate-index`, `build/okf-check-links` |
+| `okf-validate <bundle>` | Check hard conformance to OKF §10 |
+| `okf-regenerate-index <dir>` | Synthesize `index.md` from frontmatter (parses only the delimited frontmatter block; no `yq` dependency) |
+| `okf-check-links <bundle>` | Find broken bundle-relative links |
 
-All scripts degrade gracefully when `yq` is not installed (fall back to `grep`-based parsing) and exit non-zero on hard violations only.
+All binaries exit non-zero on hard violations only.
 
 ## Style
 

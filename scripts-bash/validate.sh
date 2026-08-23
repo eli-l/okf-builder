@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# legacy — see Makefile for the Go build
 # validate.sh — Check a directory against OKF v0.1 hard conformance requirements (spec §10).
 #
 # Hard requirements enforced:

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# legacy — see Makefile for the Go build
 # check-links.sh — Find broken bundle-relative links in an OKF bundle.
 #
 # Scans all .md files for markdown links of the form (/path/to/x.md) where

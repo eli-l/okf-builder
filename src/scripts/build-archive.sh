@@ -11,7 +11,10 @@
 #
 # Cross-compiles the four binaries for <os>/<arch>, assembles the same
 # archive layout that release.yml uses, and writes the packed file to
-# dist/. Prints the archive layout so you can eyeball it before tagging.
+# dist/. The archive contains NO Go source — only the pre-compiled
+# binaries under scripts/, the legacy bash scripts under scripts/legacy/,
+# the example bundle, and the docs. Prints the archive layout so you
+# can eyeball it before tagging.
 #
 # Requires: bash, go (1.24+), tar, zip (only when os=windows).
 
@@ -80,15 +83,31 @@ echo "==> inspecting binaries"
 file "$STAGING"/*
 
 echo "==> assembling archive root: $ROOT"
-mkdir -p "$ROOT/bin"
+# Final archive layout (stripped of Go source):
+#   ROOT/
+#   ├── scripts/              # pre-compiled binaries + build helper
+#   │   ├── okf-validate
+#   │   ├── okf-regenerate-index
+#   │   ├── okf-check-links
+#   │   ├── okf-migrate-v01-to-v02
+#   │   ├── build-archive.sh # so users can rebuild locally
+#   │   └── legacy/          # deprecated bash validators
+#   ├── examples/
+#   ├── SKILL.md
+#   ├── README.md
+#   ├── LICENSE
+#   ├── Makefile
+#   └── .gitignore
+# The src/ directory is intentionally NOT shipped so consumers don't
+# pull down 5k+ lines of Go source just to use the binaries. The
+# Makefile is shipped so anyone who wants the source can clone the
+# repo at the tagged commit.
+mkdir -p "$ROOT/scripts/legacy"
 cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
-cp -R src examples "$ROOT/"
-# Include the legacy bash scripts under src/scripts/legacy/ so existing
-# users still get a copy in the release archive. The archive mirrors
-# the repo layout so the bash scripts are always reachable from src/.
-cp -R src/scripts/legacy "$ROOT/src/scripts/"
-rm -rf "$ROOT/src/build" "$ROOT/build"
-mv "$STAGING"/* "$ROOT/bin/"
+cp -R examples "$ROOT/"
+cp src/scripts/build-archive.sh "$ROOT/scripts/"
+cp -R src/scripts/legacy "$ROOT/scripts/"
+mv "$STAGING"/* "$ROOT/scripts/"
 rmdir "$STAGING"
 
 echo "==> archive layout"

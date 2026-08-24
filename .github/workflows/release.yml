@@ -4,11 +4,11 @@
 #
 # For each OS/arch in the matrix, this workflow:
 #   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
-#   2. Assembles the archive root: SKILL.md, README.md, LICENSE, Makefile,
-#      .gitignore, bin/, src/ (including src/scripts/legacy/), examples/.
-#      directory holds the freshly built binaries; the rest is sourced
-#      from the repo so every archive is self-contained and re-buildable
-#      via `make`.
+#   2. Assembles a source-free archive root: SKILL.md, README.md, LICENSE,
+#      Makefile, .gitignore, scripts/ (binaries + build-archive.sh +
+#      legacy bash validators), examples/. The src/ directory of Go
+#      source is intentionally NOT shipped — consumers get the
+#      pre-compiled binaries plus enough surface to rebuild locally.
 #   3. Packs the root as either tar.gz (Linux, macOS) or zip (Windows).
 #   4. Uploads the packed archive to the GitHub release for the pushed tag.
 #
@@ -86,15 +86,16 @@ jobs:
           ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
         run: |
           ROOT="$ROOT"
-          mkdir -p "$ROOT/bin"
+          mkdir -p "$ROOT/scripts/legacy"
           cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
-          cp -R src examples "$ROOT/"
-          # Include the legacy bash scripts under src/scripts/legacy/ so
-          # existing users still get a copy in the release archive.
-          cp -R src/scripts/legacy "$ROOT/src/scripts/"
-          # Source dir has its own build/ from local dev — make sure none leaks.
-          rm -rf "$ROOT/src/build" "$ROOT/build"
-          mv staging/bin/* "$ROOT/bin/"
+          cp -R examples "$ROOT/"
+          # Ship build-archive.sh + the legacy bash scripts so consumers
+          # can rebuild locally or fall back to the deprecated bash
+          # validators. Do NOT ship src/ — the Go source stays in the
+          # repo for now; the archive is binary-first.
+          cp src/scripts/build-archive.sh "$ROOT/scripts/"
+          cp -R src/scripts/legacy "$ROOT/scripts/"
+          mv staging/bin/* "$ROOT/scripts/"
           rmdir staging/bin staging
           echo "::group::Archive layout ($ROOT)"
           find "$ROOT" -type f | sort

@@ -334,7 +334,16 @@ func parseCitationItem(item string) frontmatter.Source {
 		return s
 	}
 
-	// Fallback: keep text in Raw only.
+	// Fallback: the line is neither a recognised shape nor a bare URL.
+	// Preserve the original text under Raw["text"] so nothing is silently
+	// dropped during migration; consumers reading sources[i].Raw will still
+	// see the original citation line.
+	if item != "" {
+		if s.Raw == nil {
+			s.Raw = map[string]any{}
+		}
+		s.Raw["text"] = item
+	}
 	return s
 }
 

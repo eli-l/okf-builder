@@ -272,6 +272,21 @@ func TestParseCitationItem(t *testing.T) {
 	}
 }
 
+// TestParseCitationItemFallbackPreservesText pins the bug fix for the
+// Copilot review: when a line in # Citations is neither a recognised shape
+// nor a bare URL, the original text must be preserved under Source.Raw["text"]
+// so migration doesn't silently drop content.
+func TestParseCitationItemFallbackPreservesText(t *testing.T) {
+	in := "see the wiki page for details"
+	s := parseCitationItem(in)
+	if s.Resource != "" || s.Title != "" || s.Id != "" {
+		t.Errorf("expected no structured fields for fallback; got %+v", s)
+	}
+	if s.Raw["text"] != in {
+		t.Errorf("Raw[text] = %v, want %q", s.Raw["text"], in)
+	}
+}
+
 func TestMigrateFileEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	src := `---
@@ -433,5 +448,37 @@ func TestFmtCount(t *testing.T) {
 	}
 	if got := fmtCount(0, "source", "sources"); got != "0 sources" {
 		t.Errorf("fmtCount(0) = %q, want %q", got, "0 sources")
+	}
+}
+
+// TestRunParsesActorDefaultTwoToken pins the bug fix for the Copilot
+// review: the two-token form "--actor-default <actor>" was advertised in
+// the help text but the loop `continue`d past the flag and let the next
+// token fall through into the bundle path. We confirm:
+//
+//   - both --actor-default=<a> and --actor-default <a> are accepted
+//   - an --actor-default with no following token errors out cleanly
+//   - --help exits 0 without touching the bundle path
+func TestRunParsesActorDefaultTwoToken(t *testing.T) {
+	dir := t.TempDir()
+	// Empty bundle: dry-run, no work to do, but the flags still have to
+	// parse correctly and return 0 (no hard violations on an empty dir).
+
+	prog := "okf-migrate-v01-to-v02"
+	// Two-token form.
+	if got := run([]string{prog, dir, "--actor-default", "human:test"}); got != 0 {
+		t.Errorf("run() with two-token --actor-default = %d, want 0", got)
+	}
+	// Equal-sign form.
+	if got := run([]string{prog, dir, "--actor-default=human:test"}); got != 0 {
+		t.Errorf("run() with = form --actor-default = %d, want 0", got)
+	}
+	// --actor-default with no value errors out cleanly.
+	if got := run([]string{prog, dir, "--actor-default"}); got == 0 {
+		t.Errorf("run() with --actor-default and no value = 0, want non-zero")
+	}
+	// --help returns 0 without needing a bundle path.
+	if got := run([]string{prog, "--help"}); got != 0 {
+		t.Errorf("run() --help = %d, want 0", got)
 	}
 }

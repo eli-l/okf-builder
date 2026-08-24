@@ -38,9 +38,8 @@ const (
 )
 
 var (
-	logHeadingRe   = regexp.MustCompile(`^# .*[Uu]pdate [Ll]og`)
-	citationsRe    = regexp.MustCompile(`(?m)^\s*#\s*[Cc]itations?\s*$`)
-	frontmatterEnd = regexp.MustCompile(`(?m)^---$`)
+	logHeadingRe = regexp.MustCompile(`^# .*[Uu]pdate [Ll]og`)
+	citationsRe  = regexp.MustCompile(`(?m)^\s*#\s*[Cc]itations?\s*$`)
 )
 
 func main() {
@@ -93,22 +92,53 @@ func run(argv []string) int {
 	for _, f := range b.Files {
 		switch f.Base {
 		case "index.md":
-			if f.Dir == "" {
-				// Root index.md: okf_version (soft suggestion).
-				if f.Meta != nil && f.Meta.OKFVersion != "" {
-					fmt.Printf("%s  okf_version: %s\n", infoEmoji, f.Meta.OKFVersion)
-				} else {
+			// Surface parse errors for index.md before the content checks;
+			// a malformed root manifest is a real (hard) problem, not a
+			// soft suggestion about missing okf_version.
+			switch {
+			case errors.Is(f.ParseErr, frontmatter.ErrNoFrontmatter):
+				// No frontmatter at all is fine for non-root index.md and
+				// reported as a soft suggestion below for the root.
+				if f.Dir == "" {
 					fmt.Println(warnEmoji + "  Root index.md has no okf_version frontmatter (soft suggestion)")
 					soft++
 				}
-			} else if f.Meta != nil && f.Meta.HasContent() {
-				fmt.Printf("%s  Non-root index.md has frontmatter (soft suggestion, only root should): %s\n", warnEmoji, f.Path)
-				soft++
+			case errors.Is(f.ParseErr, frontmatter.ErrUnterminated):
+				hard++
+				fmt.Printf("%s Unterminated frontmatter in index.md: %s\n", crossEmoji, f.Path)
+			case f.ParseErr != nil:
+				hard++
+				fmt.Printf("%s Unparseable frontmatter in index.md: %s\n", crossEmoji, f.Path)
+			default:
+				if f.Dir == "" {
+					// Root index.md: okf_version (soft suggestion).
+					if f.Meta != nil && f.Meta.OKFVersion != "" {
+						fmt.Printf("%s  okf_version: %s\n", infoEmoji, f.Meta.OKFVersion)
+					} else {
+						fmt.Println(warnEmoji + "  Root index.md has no okf_version frontmatter (soft suggestion)")
+						soft++
+					}
+				} else if f.Meta != nil && f.Meta.HasContent() {
+					fmt.Printf("%s  Non-root index.md has frontmatter (soft suggestion, only root should): %s\n", warnEmoji, f.Path)
+					soft++
+				}
 			}
 		case "log.md":
-			if !logHeadingRe.MatchString(firstLine(f.AbsPath)) {
-				fmt.Printf("%s  log.md missing '# Directory Update Log' heading: %s\n", warnEmoji, f.Path)
-				soft++
+			// log.md normally has no frontmatter; only surface real parse
+			// errors (not ErrNoFrontmatter) so the soft "missing heading"
+			// check still runs when the body is fine.
+			switch {
+			case errors.Is(f.ParseErr, frontmatter.ErrUnterminated):
+				hard++
+				fmt.Printf("%s Unterminated frontmatter in log.md: %s\n", crossEmoji, f.Path)
+			case f.ParseErr != nil && !errors.Is(f.ParseErr, frontmatter.ErrNoFrontmatter):
+				hard++
+				fmt.Printf("%s Unparseable frontmatter in log.md: %s\n", crossEmoji, f.Path)
+			default:
+				if !logHeadingRe.MatchString(firstLine(f.AbsPath)) {
+					fmt.Printf("%s  log.md missing '# Directory Update Log' heading: %s\n", warnEmoji, f.Path)
+					soft++
+				}
 			}
 		default:
 			// Concept file.

@@ -60,12 +60,17 @@ type Meta struct {
 
 // HasContent reports whether the frontmatter block declared any keys at all
 // (i.e. the mapping was non-empty). An empty block ("---\n---") has none.
+// The v0.2 hoisted fields (status, stale_after, generated, verified,
+// sources) are part of the check so a concept carrying only those keys is
+// still recognised as having content.
 func (m *Meta) HasContent() bool {
 	if m == nil {
 		return false
 	}
 	return m.Type != "" || m.Title != "" || m.Description != "" ||
-		m.OKFVersion != "" || len(m.Extra) > 0
+		m.OKFVersion != "" || m.Status != "" || m.StaleAfter != "" ||
+		m.Generated != nil || len(m.Verified) > 0 || len(m.Sources) > 0 ||
+		len(m.Extra) > 0
 }
 
 // Read parses the frontmatter block of the markdown file at path.
@@ -243,10 +248,15 @@ func kindName(k yaml.Kind) string {
 }
 
 // Marshal serializes a Meta to YAML suitable for writing between "---"
-// delimiters. The hoisted known fields are emitted first in a stable order
-// (type, title, description, okf_version, status, stale_after, generated,
-// verified, sources) so v0.2 consumers see predictable output; any Extra
-// keys follow. Source.Raw maps are merged into the top-level entry.
+// delimiters. Keys are emitted in alphabetical order (the default for
+// gopkg.in/yaml.v3); YAML key order is not significant for parsing or
+// round-trip semantics, and this stable ordering keeps test fixtures
+// diff-friendly. Empty optional fields are omitted so the rendered YAML
+// stays minimal.
+//
+// Source.Raw maps are merged into the top-level entry of each source, so
+// preserved producer metadata (author, usage_count, last_modified, ...)
+// survives the round trip alongside the hoisted id / resource / title.
 //
 // A nil Meta returns "type: \"\"" as a safe default.
 func Marshal(m *Meta) (string, error) {
@@ -255,7 +265,6 @@ func Marshal(m *Meta) (string, error) {
 	}
 	out := map[string]any{}
 
-	// Hoisted known fields first, in the canonical order from spec §5–§10.
 	if m.Type != "" {
 		out["type"] = m.Type
 	}

@@ -53,20 +53,26 @@ func run(argv []string) int {
 		write        bool
 		actorDefault = DefaultActor
 	)
-	for _, a := range args {
+	// Index-based loop so we can consume the value of "--actor-default <v>"
+	// without it being picked up as the bundle path on the next iteration.
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
 		case a == "--write":
 			write = true
 		case a == "--dry-run":
 			write = false
 		case a == "--actor-default":
-			// Convenience: equal-sign form not supported, just expect next arg.
-			// (Real flag value is consumed in the loop below.)
-			continue
+			if i+1 >= len(args) {
+				fmt.Fprintf(os.Stderr, "--actor-default requires a value\n")
+				return 1
+			}
+			actorDefault = args[i+1]
+			i++ // consume the value
 		case strings.HasPrefix(a, "--actor-default="):
 			actorDefault = strings.TrimPrefix(a, "--actor-default=")
 		case a == "-h" || a == "--help":
-			fmt.Printf("Usage: %s <bundle-path> [--write] [--actor-default <actor>]\n\n", prog)
+			fmt.Printf("Usage: %s <bundle-path> [--write] [--actor-default=<actor>]\n\n", prog)
 			fmt.Println("Migrate an OKF v0.1 bundle to v0.2 conformance.")
 			fmt.Println("Default is dry-run (prints planned changes to stdout).")
 			fmt.Println("Use --write to apply changes in place.")
@@ -74,7 +80,8 @@ func run(argv []string) int {
 			fmt.Printf("Default actor when a concept has no verified history: %q\n", DefaultActor)
 			fmt.Printf("Actor when a concept already has verified entries:    %q\n", OverrideActor)
 			fmt.Println()
-			fmt.Println("Override the default actor with --actor-default <a>.")
+			fmt.Println("Override the default actor with --actor-default=<a>.")
+			fmt.Println("(The two-token form --actor-default <a> is also accepted.)")
 			return 0
 		case strings.HasPrefix(a, "-"):
 			fmt.Fprintf(os.Stderr, "Unknown flag: %s\n", a)
@@ -83,12 +90,8 @@ func run(argv []string) int {
 			target = a
 		}
 	}
-	// Recover "--actor-default <v>" two-token form (the loop above leaves the
-	// value as the next arg). Since we use index-less iteration, instead
-	// re-scan for it: the simpler approach is to require "--actor-default=<v>"
-	// in this implementation. Document the two-token form for completeness.
 	if target == "" {
-		fmt.Fprintf(os.Stderr, "Usage: %s <bundle-path> [--write] [--actor-default <actor>]\n", prog)
+		fmt.Fprintf(os.Stderr, "Usage: %s <bundle-path> [--write] [--actor-default=<actor>]\n", prog)
 		return 1
 	}
 

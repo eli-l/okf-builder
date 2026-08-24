@@ -128,6 +128,31 @@ func TestEmptyFrontmatterHasNoContent(t *testing.T) {
 	}
 }
 
+// TestHasContentIncludesV02Fields pins the bug fix for Copilot review:
+// a concept carrying only v0.2 fields (status, stale_after, generated,
+// verified, sources) is still recognised as having content. Previously
+// HasContent() only checked Type / Title / Description / OKFVersion / Extra,
+// so a non-root index.md with only `status: stable` would be misreported.
+func TestHasContentIncludesV02Fields(t *testing.T) {
+	cases := []struct {
+		name string
+		meta *Meta
+	}{
+		{"status only", &Meta{Status: "stable"}},
+		{"stale_after only", &Meta{StaleAfter: "2027-01-01T00:00:00Z"}},
+		{"generated only", &Meta{Generated: &ActorEvent{By: "human:x", At: "2026-01-01T00:00:00Z"}}},
+		{"verified only", &Meta{Verified: []ActorEvent{{By: "human:x", At: "2026-01-01T00:00:00Z"}}}},
+		{"sources only", &Meta{Sources: []Source{{Id: "a"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if !c.meta.HasContent() {
+				t.Errorf("HasContent() = false, want true for %s", c.name)
+			}
+		})
+	}
+}
+
 func TestScalarType(t *testing.T) {
 	// "type:" with no value must yield an empty Type (not "null"), matching
 	// the bash check for 'missing or empty type'.

@@ -166,3 +166,43 @@ func TestReadBody(t *testing.T) {
 		})
 	}
 }
+
+// TestRunIndexMDUnparseableFrontmatter pins the bug fix for the Copilot
+// review: the previous code only checked index.md's okf_version presence,
+// so an unterminated / invalid YAML block in the bundle manifest was
+// silently collapsed into the soft "no okf_version" suggestion rather
+// than reported as a hard violation.
+func TestRunIndexMDUnparseableFrontmatter(t *testing.T) {
+	dir := t.TempDir()
+	// Opening "---" but no closing line: ErrUnterminated.
+	bad := "---\nokf_version: \"0.2\"\n# missing close\n"
+	if err := os.WriteFile(filepath.Join(dir, "index.md"), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := run([]string{"okf-validate", dir}); got != 1 {
+		t.Errorf("run() with unterminated root index.md = %d, want 1 (hard violation)", got)
+	}
+
+	// Recover: invalid YAML (parse error).
+	if err := os.WriteFile(filepath.Join(dir, "index.md"), []byte("---\nokf_version: [broken\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := run([]string{"okf-validate", dir}); got != 1 {
+		t.Errorf("run() with malformed root index.md = %d, want 1 (hard violation)", got)
+	}
+}
+
+// TestRunLogMDNoFrontmatterOK ensures the log.md case does not regress:
+// log.md normally has no frontmatter (it's a log, not a concept), and
+// ErrNoFrontmatter must not be reported as a hard violation.
+func TestRunLogMDNoFrontmatterOK(t *testing.T) {
+	dir := t.TempDir()
+	// Bundle root with okf_version and a concept.
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	writeFile(t, filepath.Join(dir, "concept.md"), "---\ntype: Concept\n---\n# c\n")
+	// log.md: no frontmatter, just a heading + body.
+	writeFile(t, filepath.Join(dir, "log.md"), "# Directory Update Log\n\n## 2026-01-01\n\n* hi\n")
+	if got := run([]string{"okf-validate", dir}); got != 0 {
+		t.Errorf("run() with frontmatter-less log.md = %d, want 0 (no hard violation)", got)
+	}
+}

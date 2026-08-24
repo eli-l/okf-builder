@@ -1,0 +1,81 @@
+# Continuous integration for okf-builder.
+#
+# On every push to a feature branch and on every pull request:
+#   1. go vet ./...
+#   2. go test ./...
+#   3. Cross-compile smoke build for the full release matrix (linux/darwin/windows × amd64/arm64).
+#      We don't run the cross-compiled binaries here — only confirm they build.
+#
+# The release workflow (release.yml) does the same cross-build + then packs
+# archives and uploads them to a GitHub release.
+
+name: ci
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: vet + test (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: src/go.sum
+      - name: go vet
+        working-directory: src
+        run: go vet ./...
+      - name: go test
+        working-directory: src
+        run: go test ./...
+
+  cross-build:
+    name: build ${{ matrix.os }}/${{ matrix.arch }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux,   arch: amd64 }
+          - { os: linux,   arch: arm64 }
+          - { os: darwin,  arch: amd64 }
+          - { os: darwin,  arch: arm64 }
+          - { os: windows, arch: amd64 }
+          - { os: windows, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: src/go.sum
+      - name: Cross-build binaries
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "0"
+        working-directory: src
+        run: |
+          mkdir -p ../out
+          ext=""
+          [ "$GOOS" = "windows" ] && ext=".exe"
+          for bin in okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02; do
+            go build -trimpath -buildvcs=false -ldflags "-s -w" -o "../out/${bin}${ext}" "./cmd/${bin}"
+          done
+      - name: Verify native binary runs (linux/amd64 only)
+        if: matrix.os == 'linux' && matrix.arch == 'amd64'
+        working-directory: out
+        run: |
+          ./okf-validate 2>&1 | head -5
+          file okf-validate
+      - name: Inspect file type
+        run: |
+          file out/* || true

@@ -1,0 +1,118 @@
+# Release pipeline for okf-builder.
+#
+# Triggered by pushing a tag that matches v* (e.g. v0.2.0, v0.2.0-rc1).
+#
+# For each OS/arch in the matrix, this workflow:
+#   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
+#   2. Assembles the archive root: SKILL.md, README.md, LICENSE, Makefile,
+#      .gitignore, bin/, src/, scripts-bash/, examples/. The bin/ directory
+#      holds the freshly built binaries; the rest is sourced from the repo
+#      so every archive is self-contained and re-buildable via `make`.
+#   3. Packs the root as either tar.gz (Linux, macOS) or zip (Windows).
+#   4. Uploads the packed archive to the GitHub release for the pushed tag.
+#
+# Naming: okf-builder_<version-without-v>_<os>_<arch>.{tar.gz|zip},
+# matching the GoReleaser convention. Inner directory uses the same name.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.os }}/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux,   arch: amd64, archive: tar.gz, ext: ""    }
+          - { os: linux,   arch: arm64, archive: tar.gz, ext: ""    }
+          - { os: darwin,  arch: amd64, archive: tar.gz, ext: ""    }
+          - { os: darwin,  arch: arm64, archive: tar.gz, ext: ""    }
+          - { os: windows, arch: amd64, archive: zip,   ext: ".exe" }
+          - { os: windows, arch: arm64, archive: zip,   ext: ".exe" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: src/go.sum
+
+      - name: Resolve version
+        id: ver
+        run: |
+          # Strip leading 'v' so v0.2.0 -> 0.2.0. Pre-release tags stay
+          # intact: v0.2.0-rc1 -> 0.2.0-rc1.
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cross-compile binaries
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          CGO_ENABLED: "0"
+        working-directory: src
+        run: |
+          mkdir -p ../staging/bin
+          for bin in okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02; do
+            go build -trimpath -buildvcs=false -ldflags "-s -w" \
+              -o "../staging/bin/${bin}${{ matrix.ext }}" \
+              "./cmd/${bin}"
+          done
+
+      - name: Verify ELF / Mach-O / PE header
+        run: |
+          file staging/bin/* || true
+
+      - name: Assemble archive root
+        env:
+          ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
+        run: |
+          ROOT="$ROOT"
+          mkdir -p "$ROOT/bin"
+          cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
+          cp -R src scripts-bash examples "$ROOT/"
+          # Source dir has its own build/ from local dev — make sure none leaks.
+          rm -rf "$ROOT/src/build" "$ROOT/build"
+          mv staging/bin/* "$ROOT/bin/"
+          rmdir staging/bin staging
+          echo "::group::Archive layout ($ROOT)"
+          find "$ROOT" -type f | sort
+          echo "::endgroup::"
+
+      - name: Pack archive
+        env:
+          ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
+        run: |
+          ROOT="$ROOT"
+          if [ "${{ matrix.archive }}" = "tar.gz" ]; then
+            tar -C "$(dirname "$ROOT")" -czf "${ROOT}.tar.gz" "$ROOT"
+          else
+            (cd "$ROOT" && zip -qr "../${ROOT}.zip" .)
+          fi
+          echo "Archive size:"
+          ls -lh "${ROOT}".${{ matrix.archive }}
+
+      - name: Upload to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: |
+            okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}.${{ matrix.archive }}

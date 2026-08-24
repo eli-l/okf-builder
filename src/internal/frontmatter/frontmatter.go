@@ -25,6 +25,23 @@ var (
 	ErrParse = errors.New("invalid YAML frontmatter")
 )
 
+// ActorEvent records which actor (human, process, or agent) performed an
+// action and when, per the OKF v0.2 "generated"/"verified" fields.
+type ActorEvent struct {
+	By string
+	At string
+}
+
+// Source is one hoisted entry of a "sources:" list. Keys not hoisted into
+// fields (author, usage_count, last_modified, ...) are preserved verbatim in
+// Raw so producers' metadata survives a round-trip.
+type Source struct {
+	Id       string
+	Resource string
+	Title    string
+	Raw      map[string]any
+}
+
 // Meta is the parsed frontmatter of an OKF .md file. Only the well-known keys
 // are hoisted into fields; every other key is preserved verbatim in Extra so
 // producers' metadata survives a round-trip.
@@ -33,6 +50,11 @@ type Meta struct {
 	Title       string
 	Description string
 	OKFVersion  string
+	Status      string
+	StaleAfter  string
+	Generated   *ActorEvent
+	Verified    []ActorEvent
+	Sources     []Source
 	Extra       map[string]any
 }
 
@@ -105,6 +127,16 @@ func Parse(doc string) (*Meta, error) {
 			m.Description = scalar(val)
 		case "okf_version":
 			m.OKFVersion = scalar(val)
+		case "status":
+			m.Status = scalar(val)
+		case "stale_after":
+			m.StaleAfter = scalar(val)
+		case "generated":
+			m.Generated = decodeActorEvent(val)
+		case "verified":
+			m.Verified = decodeActorEvents(val)
+		case "sources":
+			m.Sources = decodeSources(val)
 		default:
 			var v any
 			_ = val.Decode(&v)
@@ -121,6 +153,77 @@ func scalar(n *yaml.Node) string {
 		return n.Value
 	}
 	return ""
+}
+
+// decodeActorEvent converts the mapping node of one "by"/"at" event, or nil
+// for anything that is not a mapping (empty value, scalar, null, sequence).
+func decodeActorEvent(n *yaml.Node) *ActorEvent {
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	e := &ActorEvent{}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		switch n.Content[i].Value {
+		case "by":
+			e.By = scalar(n.Content[i+1])
+		case "at":
+			e.At = scalar(n.Content[i+1])
+		}
+	}
+	return e
+}
+
+// decodeActorEvents parses a "verified:" value under the OKF v0.2 rule that a
+// bare mapping counts as a one-element list. A sequence node walks each
+// element; anything else (empty value, null) yields an empty, non-nil slice.
+func decodeActorEvents(n *yaml.Node) []ActorEvent {
+	out := []ActorEvent{}
+	switch n.Kind {
+	case yaml.MappingNode:
+		if e := decodeActorEvent(n); e != nil {
+			out = append(out, *e)
+		}
+	case yaml.SequenceNode:
+		for _, item := range n.Content {
+			if e := decodeActorEvent(item); e != nil {
+				out = append(out, *e)
+			}
+		}
+	}
+	return out
+}
+
+// decodeSources parses a "sources:" list. Each mapping entry hoists the
+// well-known id/resource/title keys and preserves every other sub-key in Raw.
+func decodeSources(n *yaml.Node) []Source {
+	var out []Source
+	if n.Kind != yaml.SequenceNode {
+		return out
+	}
+	for _, item := range n.Content {
+		if item.Kind != yaml.MappingNode {
+			continue
+		}
+		src := Source{Raw: map[string]any{}}
+		for i := 0; i+1 < len(item.Content); i += 2 {
+			key := item.Content[i].Value
+			val := item.Content[i+1]
+			switch key {
+			case "id":
+				src.Id = scalar(val)
+			case "resource":
+				src.Resource = scalar(val)
+			case "title":
+				src.Title = scalar(val)
+			default:
+				var v any
+				_ = val.Decode(&v)
+				src.Raw[key] = v
+			}
+		}
+		out = append(out, src)
+	}
+	return out
 }
 
 func kindName(k yaml.Kind) string {

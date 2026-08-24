@@ -139,3 +139,170 @@ func TestScalarType(t *testing.T) {
 		t.Errorf("Type = %q, want empty", m.Type)
 	}
 }
+
+func TestParseStatus(t *testing.T) {
+	m, err := Parse("---\nstatus: deprecated\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Status != "deprecated" {
+		t.Errorf("Status = %q, want %q", m.Status, "deprecated")
+	}
+	m, err = Parse("---\ntitle: no status\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Status != "" {
+		t.Errorf("Status = %q, want empty", m.Status)
+	}
+}
+
+func TestParseStaleAfter(t *testing.T) {
+	m, err := Parse("---\nstale_after: 2026-09-23T00:00:00Z\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.StaleAfter != "2026-09-23T00:00:00Z" {
+		t.Errorf("StaleAfter = %q, want %q", m.StaleAfter, "2026-09-23T00:00:00Z")
+	}
+	m, err = Parse("---\ntitle: no stale_after\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.StaleAfter != "" {
+		t.Errorf("StaleAfter = %q, want empty", m.StaleAfter)
+	}
+}
+
+func TestParseGenerated(t *testing.T) {
+	m, err := Parse("---\ngenerated: { by: reference_agent/gemini-2.5-pro, at: 2026-06-20T22:53:05Z }\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Generated == nil {
+		t.Fatal("Generated = nil, want non-nil")
+	}
+	if m.Generated.By != "reference_agent/gemini-2.5-pro" {
+		t.Errorf("Generated.By = %q, want %q", m.Generated.By, "reference_agent/gemini-2.5-pro")
+	}
+	if m.Generated.At != "2026-06-20T22:53:05Z" {
+		t.Errorf("Generated.At = %q, want %q", m.Generated.At, "2026-06-20T22:53:05Z")
+	}
+	m, err = Parse("---\ntitle: no generated\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Generated != nil {
+		t.Errorf("Generated = %+v, want nil", m.Generated)
+	}
+}
+
+func TestParseVerifiedList(t *testing.T) {
+	doc := `---
+verified:
+  - { by: human:ahormati, at: 2026-06-25T09:00:00Z }
+  - { by: process:finance-nightly, at: 2026-06-26T02:00:00Z }
+---
+`
+	m, err := Parse(doc)
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if len(m.Verified) != 2 {
+		t.Fatalf("len(Verified) = %d, want 2", len(m.Verified))
+	}
+	if m.Verified[0].By != "human:ahormati" || m.Verified[0].At != "2026-06-25T09:00:00Z" {
+		t.Errorf("Verified[0] = %+v", m.Verified[0])
+	}
+	if m.Verified[1].By != "process:finance-nightly" || m.Verified[1].At != "2026-06-26T02:00:00Z" {
+		t.Errorf("Verified[1] = %+v", m.Verified[1])
+	}
+}
+
+func TestParseVerifiedBareMapping(t *testing.T) {
+	m, err := Parse("---\nverified: { by: human:ahormati, at: 2026-06-25T09:00:00Z }\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if len(m.Verified) != 1 {
+		t.Fatalf("len(Verified) = %d, want 1", len(m.Verified))
+	}
+	if m.Verified[0].By != "human:ahormati" || m.Verified[0].At != "2026-06-25T09:00:00Z" {
+		t.Errorf("Verified[0] = %+v", m.Verified[0])
+	}
+}
+
+func TestParseVerifiedEmpty(t *testing.T) {
+	// "verified:" with no value must yield a length-0, non-nil slice.
+	m, err := Parse("---\nverified:\n---\n")
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Verified == nil {
+		t.Error("Verified = nil, want non-nil empty slice")
+	}
+	if len(m.Verified) != 0 {
+		t.Errorf("len(Verified) = %d, want 0", len(m.Verified))
+	}
+}
+
+func TestParseSources(t *testing.T) {
+	doc := `---
+sources:
+  - id: ga4-schema
+    resource: https://example.com/schemas/ga4
+    title: GA4 schema
+    author: team:ga4-docs
+    usage_count: 5000
+    last_modified: 2026-05-30T00:00:00Z
+---
+`
+	m, err := Parse(doc)
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if len(m.Sources) != 1 {
+		t.Fatalf("len(Sources) = %d, want 1", len(m.Sources))
+	}
+	src := m.Sources[0]
+	if src.Id != "ga4-schema" {
+		t.Errorf("Id = %q, want %q", src.Id, "ga4-schema")
+	}
+	if src.Resource != "https://example.com/schemas/ga4" {
+		t.Errorf("Resource = %q", src.Resource)
+	}
+	if src.Title != "GA4 schema" {
+		t.Errorf("Title = %q", src.Title)
+	}
+	for _, k := range []string{"author", "usage_count", "last_modified"} {
+		if _, ok := src.Raw[k]; !ok {
+			t.Errorf("Raw missing preserved key %q", k)
+		}
+	}
+}
+
+func TestParseRoundTripPreservesUnknowns(t *testing.T) {
+	doc := `---
+type: Report
+usage_window:
+  daily: true
+  since: 2026-06-01
+custom_meta: keep me
+---
+`
+	m, err := Parse(doc)
+	if err != nil {
+		t.Fatalf("Parse: unexpected error: %v", err)
+	}
+	if m.Type != "Report" {
+		t.Errorf("Type = %q, want %q", m.Type, "Report")
+	}
+	for _, k := range []string{"usage_window", "custom_meta"} {
+		if _, ok := m.Extra[k]; !ok {
+			t.Errorf("Extra missing preserved key %q", k)
+		}
+	}
+	if uw, ok := m.Extra["usage_window"].(map[string]any); !ok || uw["daily"] != true {
+		t.Errorf("Extra[\"usage_window\"] = %v, want mapping with daily=true", m.Extra["usage_window"])
+	}
+}

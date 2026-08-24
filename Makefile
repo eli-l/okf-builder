@@ -8,7 +8,7 @@ BIN_DIR ?= build
 GO      ?= go
 GOFLAGS ?=
 
-BINS := okf-validate okf-regenerate-index okf-check-links
+BINS := okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02
 
 .PHONY: all clean test fmt vet $(BINS)
 

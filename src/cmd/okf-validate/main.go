@@ -230,13 +230,17 @@ func v02ConceptChecks(f *bundle.File) int {
 	if m == nil {
 		return 0
 	}
-	// Missing generated (or legacy timestamp).
-	if m.Generated == nil {
+	// Missing generated (or legacy timestamp). A bare `generated: {}`
+	// mapping parses as a non-nil *ActorEvent but carries no information,
+	// so treat it as missing. A partial `generated: { by: x }` (or
+	// `generated: { at: y }`) is also incomplete per spec §7 — both fields
+	// are required for the event to be meaningful.
+	if m.Generated == nil || m.Generated.By == "" || m.Generated.At == "" {
 		if _, hasLegacy := m.Extra["timestamp"]; hasLegacy {
 			fmt.Printf("%s  Concept has only legacy 'timestamp'; v0.2 wants 'generated: { by, at }': %s\n", warnEmoji, f.Path)
 			n++
 		} else {
-			fmt.Printf("%s  Concept missing 'generated' (recommended in v0.2): %s\n", warnEmoji, f.Path)
+			fmt.Printf("%s  Concept missing 'generated: { by, at }' (recommended in v0.2): %s\n", warnEmoji, f.Path)
 			n++
 		}
 	}

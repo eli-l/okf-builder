@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -206,3 +208,65 @@ func TestRunLogMDNoFrontmatterOK(t *testing.T) {
 		t.Errorf("run() with frontmatter-less log.md = %d, want 0 (no hard violation)", got)
 	}
 }
+
+// TestRunEmptyGeneratedWarns pins the bug fix for the Copilot review:
+// `generated: {}` parses as a non-nil *ActorEvent with empty By/At,
+// which the previous validator code treated as "generated present" and
+// skipped the soft suggestion. The validator must now also flag empty
+// mappings so producers don't accidentally ship concepts whose
+// generated: key carries no actor or timestamp.
+func TestRunEmptyGeneratedWarns(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	// Concept with `generated: {}` (empty mapping).
+	writeFile(t, filepath.Join(dir, "concept.md"), "---\ntype: Service\ngenerated: {}\nstatus: stable\n---\n# c\n")
+	captureStdout(t, func() {
+		if got := run([]string{"okf-validate", dir}); got != 0 {
+			t.Errorf("run() = %d, want 0 (empty generated is a soft suggestion, not a hard violation)", got)
+		}
+	})
+	if !strings.Contains(capturedOutput(), "missing 'generated: { by, at }'") {
+		t.Errorf("expected soft suggestion about missing generated; got:\n%s", capturedOutput())
+	}
+}
+
+// TestRunPartialGeneratedWarns pins the same fix for the partial case:
+// `generated: { by: alice }` (no `at`) is also incomplete and must
+// trigger the soft suggestion, not be silently accepted.
+func TestRunPartialGeneratedWarns(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	writeFile(t, filepath.Join(dir, "concept.md"), "---\ntype: Service\ngenerated:\n  by: human:alice\nstatus: stable\n---\n# c\n")
+	captureStdout(t, func() {
+		if got := run([]string{"okf-validate", dir}); got != 0 {
+			t.Errorf("run() = %d, want 0", got)
+		}
+	})
+	if !strings.Contains(capturedOutput(), "missing 'generated: { by, at }'") {
+		t.Errorf("expected soft suggestion for partial generated; got:\n%s", capturedOutput())
+	}
+}
+
+// captureStdout / capturedOutput helpers for the soft-suggestion tests.
+// We need to observe stdout (the validator writes suggestions there) while
+// also asserting the exit code.
+var capturedBuf bytes.Buffer
+
+func captureStdout(t *testing.T, fn func()) {
+	t.Helper()
+	old := os.Stdout
+	r, w, _ := os.Pipe()
+	os.Stdout = w
+	capturedBuf.Reset()
+	done := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(&capturedBuf, r)
+		close(done)
+	}()
+	fn()
+	_ = w.Close()
+	os.Stdout = old
+	<-done
+}
+
+func capturedOutput() string { return capturedBuf.String() }

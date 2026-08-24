@@ -32,6 +32,14 @@ type ActorEvent struct {
 	At string
 }
 
+// IsEmpty reports whether the event carries no identifying information
+// (no actor and no timestamp). An event decoded from a bare `generated: {}`
+// mapping — or a `generated:` with no `by`/`at` keys — is considered empty
+// even though the pointer itself is non-nil.
+func (e *ActorEvent) IsEmpty() bool {
+	return e == nil || (e.By == "" && e.At == "")
+}
+
 // Source is one hoisted entry of a "sources:" list. Keys not hoisted into
 // fields (author, usage_count, last_modified, ...) are preserved verbatim in
 // Raw so producers' metadata survives a round-trip.

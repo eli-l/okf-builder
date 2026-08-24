@@ -287,6 +287,41 @@ func TestParseCitationItemFallbackPreservesText(t *testing.T) {
 	}
 }
 
+// TestParseCitationItemKVPairsNoTextBloat pins the second Copilot finding:
+// when a citation line of the "id: x, k: v, ..." shape is fully consumed by
+// splitKV (i.e. every comma-separated chunk has a colon and was hoisted),
+// the original line must NOT be duplicated under Source.Raw["text"].
+// The previous code set Raw["text"] whenever `rest != ""`, which was true
+// for every kv-pairs line and bloated the migration output by storing every
+// line twice.
+func TestParseCitationItemKVPairsNoTextBloat(t *testing.T) {
+	cases := []string{
+		"id: a, resource: https://example.com/x, title: X",
+		"id: a, resource: https://example.com/x",
+		"id: a, title: A",
+	}
+	for _, in := range cases {
+		t.Run(in, func(t *testing.T) {
+			s := parseCitationItem(in)
+			if _, ok := s.Raw["text"]; ok {
+				t.Errorf("Raw[text] = %v, want absent for fully-hoisted kv-pairs line %q", s.Raw["text"], in)
+			}
+		})
+	}
+
+	// Mixed shape: structured kv pairs PLUS a free-text tail with no colon.
+	// splitKV skips the trailing free text; we must preserve the original
+	// line under Raw["text"] so nothing is lost.
+	mixed := "id: a, resource: https://example.com/x, see issue 123"
+	s := parseCitationItem(mixed)
+	if s.Id != "a" || s.Resource != "https://example.com/x" {
+		t.Errorf("structured fields wrong: %+v", s)
+	}
+	if s.Raw["text"] != mixed {
+		t.Errorf("Raw[text] = %v, want %q (free text tail must be preserved)", s.Raw["text"], mixed)
+	}
+}
+
 func TestMigrateFileEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	src := `---

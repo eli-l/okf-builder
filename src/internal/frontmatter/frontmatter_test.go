@@ -331,3 +331,49 @@ custom_meta: keep me
 		t.Errorf("Extra[\"usage_window\"] = %v, want mapping with daily=true", m.Extra["usage_window"])
 	}
 }
+
+// TestActorEventIsEmpty pins the bug fix for the Copilot review: an empty
+// mapping `generated: {}` (or `generated:` with no `by`/`at` keys) parses
+// as a non-nil *ActorEvent but carries no information. Callers that need
+// to detect "the producer declared a generated: key but did not populate
+// it" must use IsEmpty() rather than a nil check.
+func TestActorEventIsEmpty(t *testing.T) {
+	cases := []struct {
+		name string
+		in   *ActorEvent
+		want bool
+	}{
+		{"nil", nil, true},
+		{"zero value", &ActorEvent{}, true},
+		{"empty mapping equivalent", &ActorEvent{By: "", At: ""}, true},
+		{"only By", &ActorEvent{By: "human:alice"}, false},
+		{"only At", &ActorEvent{At: "2026-08-24"}, false},
+		{"both", &ActorEvent{By: "human:alice", At: "2026-08-24"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.in.IsEmpty(); got != c.want {
+				t.Errorf("(%+v).IsEmpty() = %v, want %v", c.in, got, c.want)
+			}
+		})
+	}
+}
+
+// TestParseGeneratedEmptyMappingIsEmpty confirms the frontmatter parser
+// populates Meta.Generated as a non-nil but empty *ActorEvent when the
+// YAML carries `generated: {}` (or `generated:` with no inner keys). This
+// is the precondition for TestActorEventIsEmpty above and for the
+// validator soft-suggestion fix.
+func TestParseGeneratedEmptyMappingIsEmpty(t *testing.T) {
+	doc := "---\ngenerated: {}\ntype: X\n---\n"
+	m, err := Parse(doc)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if m.Generated == nil {
+		t.Fatal("Generated is nil; want non-nil *ActorEvent for `generated: {}`")
+	}
+	if !m.Generated.IsEmpty() {
+		t.Errorf("Generated.IsEmpty() = false, want true for empty mapping")
+	}
+}

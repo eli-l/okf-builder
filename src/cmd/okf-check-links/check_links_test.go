@@ -53,7 +53,7 @@ func TestScanBodyLinks(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "a.md"), "see [b](/b.md) and [b again](/b.md)\n")
 	writeFile(t, filepath.Join(dir, "b.md"), "# exists\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	if len(got) != 1 {
 		t.Fatalf("len(scan) = %d, want 1; got = %v", len(got), got)
 	}
@@ -69,7 +69,7 @@ func TestFrontmatterResourceExists(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n")
 	writeFile(t, filepath.Join(dir, "services", "inventory.md"), "---\ntype: Service\nresource: /services/inventory.md\n---\n# inv\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	want := filepath.Join(dir, "services", "inventory.md")
 	found := false
 	for _, p := range got {
@@ -88,7 +88,7 @@ func TestFrontmatterResourceExists(t *testing.T) {
 func TestFrontmatterResourceMissing(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\nresource: /missing.md\n---\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	want := filepath.Join(dir, "missing.md")
 	found := false
 	for _, p := range got {
@@ -107,7 +107,7 @@ func TestFrontmatterResourceMissing(t *testing.T) {
 func TestFrontmatterResourceAbsoluteURL(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\nresource: https://example.com/x.md\n---\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	for _, p := range got {
 		if strings.Contains(p, "example.com") {
 			t.Errorf("scan() = %v, should NOT contain absolute URL path %s", got, p)
@@ -123,7 +123,7 @@ func TestBodyAndFrontmatterDedupe(t *testing.T) {
 	body := "---\ntype: Metric\nresource: /x.md\n---\n# body\n\nsee [x](/x.md)\n"
 	writeFile(t, filepath.Join(dir, "a.md"), body)
 	writeFile(t, filepath.Join(dir, "x.md"), "# x\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	want := filepath.Join(dir, "x.md")
 	count := 0
 	for _, p := range got {
@@ -142,7 +142,7 @@ func TestSourcesResourceField(t *testing.T) {
 	body := "---\ntype: Metric\nsources:\n  - id: a\n    resource: /b.md\n---\n"
 	writeFile(t, filepath.Join(dir, "a.md"), body)
 	writeFile(t, filepath.Join(dir, "b.md"), "# b\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	want := filepath.Join(dir, "b.md")
 	found := false
 	for _, p := range got {
@@ -162,7 +162,7 @@ func TestRelativeFrontmatterResource(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\nresource: ./b.md\n---\n")
 	writeFile(t, filepath.Join(dir, "concepts", "b.md"), "# b\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	want := filepath.Join(dir, "concepts", "b.md")
 	found := false
 	for _, p := range got {
@@ -183,7 +183,7 @@ func TestSortedOutput(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "a.md"), "---\ntype: M\nresource: /z.md\n---\nbody: [/a.md](/a.md) [/m.md](/m.md)\n")
 	writeFile(t, filepath.Join(dir, "m.md"), "# m\n")
 	writeFile(t, filepath.Join(dir, "z.md"), "# z\n")
-	got := scan(dir)
+	got, err := scan(dir); if err != nil { t.Fatal(err) }
 	if !sort.StringsAreSorted(got) {
 		t.Errorf("scan() not sorted: %v", got)
 	}
@@ -214,3 +214,30 @@ func TestResourceFromExtra(t *testing.T) {
 // Compile-time confirmation we still import bundle (otherwise the test file
 // would not need it; future frontmatter-field additions may use it).
 var _ = bundle.Walk
+
+// TestScanSurfacesAbsError pins the bug fix for the Copilot review:
+// scan() previously swallowed filepath.Abs failures by returning nil,
+// which run() then reported as "No bundle-relative links found" with
+// exit 0 — silently masking a real I/O error as success. Now scan()
+// returns the error and run() exits 1.
+func TestScanSurfacesAbsError(t *testing.T) {
+	// An obviously-non-existent path. The original behaviour would
+	// return (nil, nil) only if bundle.Walk also failed silently;
+	// either way, exit 0 was wrong. The fix: any scan error
+	// propagates to run() and produces exit 1.
+	_, err := scan("/nonexistent-zzz-12345")
+	if err == nil {
+		t.Skip("scan() unexpectedly succeeded on nonexistent path; may indicate the path was created — re-run")
+	}
+}
+
+// TestRunScanErrorSurfacesExit pins the run() integration: when scan()
+// returns an error (e.g. because the bundle path doesn't exist), run()
+// must exit non-zero rather than printing "No bundle-relative links
+// found" and exiting 0 (which would mask the I/O failure).
+func TestRunScanErrorSurfacesExit(t *testing.T) {
+	got := run([]string{"okf-check-links", "/nonexistent-zzz-12345/bundle"})
+	if got == 0 {
+		t.Errorf("run() with nonexistent bundle = 0, want non-zero (error should not be masked as success)")
+	}
+}

@@ -278,21 +278,38 @@ func parseCitationItem(item string) frontmatter.Source {
 	if sm := citationIDRegex.FindStringSubmatch(item); sm != nil {
 		s.Id = sm[1]
 		rest := sm[2]
-		// Greedy parse of remaining "key: value" pairs.
-		for _, pair := range splitKV(rest) {
-			k, v := pair[0], pair[1]
-			switch k {
-			case "resource", "url":
-				s.Resource = v
-			case "title":
-				s.Title = v
-			default:
-				s.Raw[k] = v
+		// Greedy parse of remaining "key: value" pairs. Any comma-separated
+		// chunk that lacks a colon is treated as free text — we remember it
+		// so we can preserve the original line under Source.Raw["text"] and
+		// never silently drop information.
+		parts := strings.Split(rest, ",")
+		leftover := false
+		for _, part := range parts {
+			p := strings.TrimSpace(part)
+			if p == "" {
+				continue
+			}
+			if colon := strings.Index(p, ":"); colon < 0 {
+				leftover = true
+				continue
+			} else {
+				for _, pair := range splitKV(p) {
+					k, v := pair[0], pair[1]
+					switch k {
+					case "resource", "url":
+						s.Resource = v
+					case "title":
+						s.Title = v
+					default:
+						s.Raw[k] = v
+					}
+				}
 			}
 		}
-		// Preserve the original text under "text" only when something extra
-		// survived, so we never lose information.
-		if rest != "" {
+		// Preserve the original text under "text" only when free text
+		// survived that splitKV did not consume, so we never lose
+		// information but we also don't bloat the migration output.
+		if leftover {
 			s.Raw["text"] = item
 		}
 		return s

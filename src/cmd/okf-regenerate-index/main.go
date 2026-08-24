@@ -90,7 +90,11 @@ func run(argv []string) int {
 		return 1
 	}
 
-	out := render(target, okfVersion)
+	out, err := render(target, okfVersion)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		return 1
+	}
 
 	if write {
 		if err := os.WriteFile(filepath.Join(target, "index.md"), []byte(out), 0o644); err != nil {
@@ -105,10 +109,13 @@ func run(argv []string) int {
 
 // render builds the synthesized index for dir. okfVersion is emitted into
 // bundle-root index.md frontmatter.
-func render(dir, okfVersion string) string {
+func render(dir, okfVersion string) (string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return ""
+		// Surfacing the error here is critical when called with --write:
+		// returning "" would silently overwrite <dir>/index.md with empty
+		// content, destroying the previous index.
+		return "", fmt.Errorf("read %s: %w", dir, err)
 	}
 
 	type concept struct {
@@ -206,7 +213,7 @@ func render(dir, okfVersion string) string {
 		sb.WriteString("\n")
 	}
 
-	return sb.String()
+	return sb.String(), nil
 }
 
 // firstParagraph returns the first non-heading, non-blank, non-bullet line of

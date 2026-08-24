@@ -57,7 +57,11 @@ func run(argv []string) int {
 		return 2
 	}
 
-	links := scan(bundlePath)
+	links, err := scan(bundlePath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: scan %s: %v\n", bundlePath, err)
+		return 1
+	}
 	if len(links) == 0 {
 		fmt.Printf("No bundle-relative links found in %s\n", bundlePath)
 		return 0
@@ -88,15 +92,15 @@ func run(argv []string) int {
 // scan collects the unique set of resolved link targets across every file in
 // root, sorted. The values are absolute filesystem paths so the caller can
 // os.Stat them directly.
-func scan(root string) []string {
+func scan(root string) ([]string, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 
 	b, err := bundle.Walk(abs)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 
 	set := map[string]bool{}
@@ -132,7 +136,7 @@ func scan(root string) []string {
 		out = append(out, p)
 	}
 	sort.Strings(out)
-	return out
+	return out, nil
 }
 
 // collectBodyLinks scans a single markdown file for `](/path.md)` markdown

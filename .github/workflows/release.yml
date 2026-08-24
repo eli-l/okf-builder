@@ -5,10 +5,10 @@
 # For each OS/arch in the matrix, this workflow:
 #   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
 #   2. Assembles a source-free archive root: SKILL.md, README.md, LICENSE,
-#      Makefile, .gitignore, scripts/ (binaries + build-archive.sh +
-#      legacy bash validators), examples/. The src/ directory of Go
-#      source is intentionally NOT shipped — consumers get the
-#      pre-compiled binaries plus enough surface to rebuild locally.
+#      Makefile, .gitignore, scripts/ (binaries + legacy bash
+#      validators), examples/. Neither src/ nor build-archive.sh
+#      are shipped — consumers either use the binaries as-is or
+#      clone the repo at the tagged commit to rebuild.
 #   3. Packs the root as either tar.gz (Linux, macOS) or zip (Windows).
 #   4. Uploads the packed archive to the GitHub release for the pushed tag.
 #
@@ -89,11 +89,9 @@ jobs:
           mkdir -p "$ROOT/scripts/legacy"
           cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
           cp -R examples "$ROOT/"
-          # Ship build-archive.sh + the legacy bash scripts so consumers
-          # can rebuild locally or fall back to the deprecated bash
-          # validators. Do NOT ship src/ — the Go source stays in the
-          # repo for now; the archive is binary-first.
-          cp src/scripts/build-archive.sh "$ROOT/scripts/"
+          # Ship the legacy bash scripts (fallback path for v0.1 users)
+          # but NOT build-archive.sh — consumers either use the
+          # binaries as-is or clone the repo at the tagged commit.
           cp -R src/scripts/legacy "$ROOT/scripts/"
           mv staging/bin/* "$ROOT/scripts/"
           rmdir staging/bin staging

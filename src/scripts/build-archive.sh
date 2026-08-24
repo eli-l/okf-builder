@@ -83,14 +83,13 @@ echo "==> inspecting binaries"
 file "$STAGING"/*
 
 echo "==> assembling archive root: $ROOT"
-# Final archive layout (stripped of Go source):
+# Final archive layout (stripped of Go source + rebuild tooling):
 #   ROOT/
-#   ├── scripts/              # pre-compiled binaries + build helper
+#   ├── scripts/              # pre-compiled binaries
 #   │   ├── okf-validate
 #   │   ├── okf-regenerate-index
 #   │   ├── okf-check-links
 #   │   ├── okf-migrate-v01-to-v02
-#   │   ├── build-archive.sh # so users can rebuild locally
 #   │   └── legacy/          # deprecated bash validators
 #   ├── examples/
 #   ├── SKILL.md
@@ -100,12 +99,13 @@ echo "==> assembling archive root: $ROOT"
 #   └── .gitignore
 # The src/ directory is intentionally NOT shipped so consumers don't
 # pull down 5k+ lines of Go source just to use the binaries. The
-# Makefile is shipped so anyone who wants the source can clone the
-# repo at the tagged commit.
+# build-archive.sh script is also excluded — consumers either use the
+# shipped binaries as-is, or clone the repo at the tagged commit to
+# rebuild. The legacy bash validators stay so anyone still pinned on
+# v0.1 has a fallback path.
 mkdir -p "$ROOT/scripts/legacy"
 cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
 cp -R examples "$ROOT/"
-cp src/scripts/build-archive.sh "$ROOT/scripts/"
 cp -R src/scripts/legacy "$ROOT/scripts/"
 mv "$STAGING"/* "$ROOT/scripts/"
 rmdir "$STAGING"

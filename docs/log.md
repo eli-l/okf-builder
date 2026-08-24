@@ -18,3 +18,13 @@
 - **Updated `.gitignore`**: dropped the `dist/`, `build/`, `out/` blanket ignores; added `dist/scripts/okf-*` so only the per-platform binaries are kept out.
 - **Updated docs**: `docs/architecture.md` (top-level layout shows `dist/`), `docs/building.md` (Makefile targets now `dist/scripts/`), `docs/release.md` (flat archive + the source-mapping table).
 - **No source code changes** to `src/cmd/` or `src/internal/`. No spec changes. Pure build-pipeline + docs.
+
+## 2026-08-24
+
+- **Updated README.md to document `dist/`** (`agent:dave`).
+  - Quick-version snippet: `./build/okf-validate` → `./dist/scripts/okf-validate`; build target note `build/` → `dist/scripts/`.
+  - Repository layout tree now shows `dist/` with per-subdir status (tracked vs. gitignored).
+  - `src/` subtree expanded so readers see `cmd/`, `internal/`, `scripts/` instead of one opaque line.
+  - Consumer install instructions rewritten: archive is flat (`SKILL.md` + `scripts/` at root), so the right command is `tar -xzf <tarball> -C ~/.openclaw/workspace/skills/okf-builder`. Removed the obsolete 'drop okf-builder_<ver>_<os>_<arch>/ into skills dir' wording.
+  - Added 'Why is dist/ partly tracked?' callout below the layout tree so readers don't get confused by the mixed committed/gitignored state.
+- **No source changes, no release republish** — README is not shipped in the archive.

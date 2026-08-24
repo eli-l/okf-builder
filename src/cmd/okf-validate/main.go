@@ -1,5 +1,15 @@
-// Command okf-validate checks a directory against OKF v0.1 hard conformance
-// requirements (spec §10). It replaces scripts-bash/validate.sh.
+// Command okf-validate checks a directory against OKF conformance
+// requirements (spec §11). It replaces scripts-bash/validate.sh.
+//
+// Hard requirements (per §11) are unchanged across v0.1 and v0.2:
+//
+//   - every non-reserved .md has parseable YAML frontmatter
+//   - every frontmatter has a non-empty type
+//   - index.md / log.md follow §8 / §9 when present
+//
+// v0.2 bundles additionally receive soft suggestions for missing
+// generated / verified / status / sources, and for legacy timestamp and
+// body # Citations lists. These never cause a non-zero exit.
 //
 // Exit codes: 0 = no hard violations, 1 = violations found, 2 = usage error.
 package main
@@ -12,6 +22,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 
 	"github.com/eli-l/okf-builder/internal/bundle"
 	"github.com/eli-l/okf-builder/internal/frontmatter"
@@ -26,7 +37,11 @@ const (
 	infoEmoji  = "\u2139\uFE0F" // ℹ️
 )
 
-var logHeadingRe = regexp.MustCompile(`^# .*[Uu]pdate [Ll]og`)
+var (
+	logHeadingRe   = regexp.MustCompile(`^# .*[Uu]pdate [Ll]og`)
+	citationsRe    = regexp.MustCompile(`(?m)^\s*#\s*[Cc]itations?\s*$`)
+	frontmatterEnd = regexp.MustCompile(`(?m)^---$`)
+)
 
 func main() {
 	os.Exit(run(os.Args))
@@ -62,7 +77,8 @@ func run(argv []string) int {
 		return 2
 	}
 
-	fmt.Printf("OKF v0.1 validation: %s\n", abs)
+	version := detectVersion(b.RootMeta())
+	fmt.Printf("OKF validation (%s): %s\n", version, abs)
 	fmt.Println("---")
 
 	if len(b.Files) == 0 {
@@ -114,8 +130,15 @@ func run(argv []string) int {
 				fmt.Printf("%s Missing or empty 'type' field: %s\n", crossEmoji, f.Path)
 			default:
 				types = append(types, f.Meta.Type)
+				if version == "0.2" {
+					soft += v02ConceptChecks(f)
+				}
 			}
 		}
+	}
+
+	if version != "0.2" {
+		fmt.Println(infoEmoji + "  Bundle declares " + version + " (or no version) — consumable by v0.2; consider migrating to v0.2 to use sources/generated/verified/status/Attested Computation.")
 	}
 
 	fmt.Println("---")
@@ -137,13 +160,98 @@ func run(argv []string) int {
 
 	if hard > 0 {
 		fmt.Println()
-		fmt.Println(crossEmoji + " Bundle is NOT conformant to OKF v0.1")
+		fmt.Println(crossEmoji + " Bundle is NOT conformant to OKF " + version)
 		return 1
 	}
 
 	fmt.Println()
-	fmt.Println(okEmoji + " Bundle is conformant to OKF v0.1 (hard requirements)")
+	fmt.Println(okEmoji + " Bundle is conformant to OKF " + version + " (hard requirements)")
 	return 0
+}
+
+// detectVersion returns "0.2", "0.1", or "unversioned" based on the root
+// index.md's okf_version frontmatter. Anything unrecognized falls through to
+// "unversioned" so the validator treats it permissively (spec §11: never
+// reject on unknown versions).
+func detectVersion(m *frontmatter.Meta) string {
+	if m == nil {
+		return "unversioned"
+	}
+	v := m.OKFVersion
+	if v == "" {
+		return "unversioned"
+	}
+	// Strip a leading "v" and accept either "0.x" or "0.x.y".
+	v = strings.TrimPrefix(v, "v")
+	if strings.HasPrefix(v, "0.2") {
+		return "0.2"
+	}
+	if strings.HasPrefix(v, "0.1") {
+		return "0.1"
+	}
+	return "unversioned"
+}
+
+// v02ConceptChecks runs the v0.2-specific soft-suggestion checks against
+// one concept and returns the number of suggestions reported.
+func v02ConceptChecks(f *bundle.File) int {
+	n := 0
+	m := f.Meta
+	if m == nil {
+		return 0
+	}
+	// Missing generated (or legacy timestamp).
+	if m.Generated == nil {
+		if _, hasLegacy := m.Extra["timestamp"]; hasLegacy {
+			fmt.Printf("%s  Concept has only legacy 'timestamp'; v0.2 wants 'generated: { by, at }': %s\n", warnEmoji, f.Path)
+			n++
+		} else {
+			fmt.Printf("%s  Concept missing 'generated' (recommended in v0.2): %s\n", warnEmoji, f.Path)
+			n++
+		}
+	}
+	// Missing status.
+	if m.Status == "" {
+		fmt.Printf("%s  Concept missing 'status' (v0.2 recommends 'stable' | 'draft' | 'deprecated'): %s\n", warnEmoji, f.Path)
+		n++
+	}
+	// Attested Computation missing runtime.
+	if m.Type == "Attested Computation" {
+		// We don't hoist runtime yet; peek into Extra so the suggestion is
+		// useful even before the parser is extended.
+		if _, ok := m.Extra["runtime"]; !ok {
+			fmt.Printf("%s  Attested Computation concept missing 'runtime': %s\n", warnEmoji, f.Path)
+			n++
+		}
+	}
+	// Body # Citations list.
+	body := readBody(f.AbsPath)
+	if body != "" && citationsRe.MatchString(body) {
+		fmt.Printf("%s  Concept has legacy '# Citations' body list; v0.2 wants 'sources:' frontmatter: %s\n", warnEmoji, f.Path)
+		n++
+	}
+	return n
+}
+
+// readBody returns the markdown body (everything after the closing `---` of
+// the frontmatter), or "" if the file has no frontmatter or the closing
+// delimiter wasn't found. Used only to probe for legacy "# Citations"
+// headings.
+func readBody(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(string(data), "\n")
+	if len(lines) == 0 || strings.TrimRight(lines[0], "\r") != "---" {
+		return ""
+	}
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimRight(lines[i], "\r") == "---" {
+			return strings.Join(lines[i+1:], "\n")
+		}
+	}
+	return ""
 }
 
 type dist struct {

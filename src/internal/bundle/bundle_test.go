@@ -65,3 +65,56 @@ func TestConceptWithoutFrontmatter(t *testing.T) {
 		t.Error("ParseErr should be set for file without frontmatter")
 	}
 }
+
+func TestRootMeta(t *testing.T) {
+	dir := t.TempDir()
+	// Bundle with root index.md that has okf_version frontmatter.
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\ntitle: Test\n---\n# Bundle\n")
+	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\n---\n")
+	b, err := Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	m := b.RootMeta()
+	if m == nil {
+		t.Fatal("RootMeta() = nil, want non-nil")
+	}
+	if m.OKFVersion != "0.2" {
+		t.Errorf("RootMeta().OKFVersion = %q, want %q", m.OKFVersion, "0.2")
+	}
+	if m.Title != "Test" {
+		t.Errorf("RootMeta().Title = %q, want %q", m.Title, "Test")
+	}
+}
+
+func TestRootMetaAbsent(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\n---\n")
+	b, err := Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	if m := b.RootMeta(); m != nil {
+		t.Errorf("RootMeta() = %+v, want nil", m)
+	}
+}
+
+func TestRootMetaIgnoresSubdirIndex(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n")
+	writeFile(t, filepath.Join(dir, "sub", "index.md"), "---\ntitle: Sub\n---\n")
+	b, err := Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	m := b.RootMeta()
+	if m == nil {
+		t.Fatal("RootMeta() = nil, want non-nil")
+	}
+	if m.OKFVersion != "0.2" {
+		t.Errorf("RootMeta().OKFVersion = %q, want %q (should ignore subdir index.md)", m.OKFVersion, "0.2")
+	}
+	if m.Title == "Sub" {
+		t.Error("RootMeta() picked up subdir index.md title instead of root")
+	}
+}

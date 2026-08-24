@@ -97,3 +97,15 @@ func (b *Bundle) Concepts() []*File {
 	}
 	return out
 }
+
+// RootMeta returns the parsed frontmatter of the bundle-root index.md, or
+// nil if the bundle has no index.md or its frontmatter didn't parse. Walks
+// the cached file list rather than re-reading from disk.
+func (b *Bundle) RootMeta() *frontmatter.Meta {
+	for _, f := range b.Files {
+		if f.Base == "index.md" && f.Dir == "" {
+			return f.Meta
+		}
+	}
+	return nil
+}

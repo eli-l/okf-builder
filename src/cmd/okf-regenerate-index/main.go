@@ -6,9 +6,11 @@
 // only (via internal/frontmatter), so markdown tables in concept bodies can
 // never corrupt the YAML parse and silently drop concepts from the index.
 //
-// Usage: okf-regenerate-index <directory> [--write]
+// Usage: okf-regenerate-index <directory> [--write] [--okf-version <v>]
 //
-//	--write   Write to <directory>/index.md (default: print to stdout)
+//	--write              Write to <directory>/index.md (default: stdout)
+//	--okf-version <v>    okf_version to emit in bundle-root frontmatter
+//	                     (default "0.2")
 //
 // Exit: 0 = ok, 1 = error (usage or target is not a directory).
 package main
@@ -25,7 +27,7 @@ import (
 	"github.com/eli-l/okf-builder/internal/frontmatter"
 )
 
-const okfVersion = "0.1"
+const defaultOKFVersion = "0.2"
 
 var bulletRe = regexp.MustCompile(`^\s*[-*+]`)
 
@@ -41,19 +43,29 @@ func run(argv []string) int {
 	args := argv[1:]
 
 	write := false
+	okfVersion := defaultOKFVersion
 	var target string
-	for _, a := range args {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
 		case a == "--write":
 			write = true
+		case a == "--okf-version":
+			if i+1 >= len(args) {
+				fmt.Fprintf(os.Stderr, "ERROR: --okf-version requires a value\n")
+				return 1
+			}
+			okfVersion = args[i+1]
+			i++
 		case a == "-h" || a == "--help":
-			fmt.Printf("Usage: %s <directory> [--write]\n\n", prog)
+			fmt.Printf("Usage: %s <directory> [--write] [--okf-version <v>]\n\n", prog)
 			fmt.Println("Regenerate index.md for a directory by grouping concepts")
 			fmt.Println("in <directory> by their 'type' frontmatter field.")
 			fmt.Println()
 			fmt.Println("Options:")
-			fmt.Println("  --write   Write to <directory>/index.md (default: stdout)")
-			fmt.Println("  -h        Show this help")
+			fmt.Println("  --write              Write to <directory>/index.md (default: stdout)")
+			fmt.Printf("  --okf-version <v>    okf_version to emit in bundle-root frontmatter (default %q)\n", defaultOKFVersion)
+			fmt.Println("  -h                   Show this help")
 			return 0
 		case strings.HasPrefix(a, "-"):
 			fmt.Fprintf(os.Stderr, "Unknown flag: %s\n", a)
@@ -64,7 +76,12 @@ func run(argv []string) int {
 	}
 
 	if target == "" {
-		fmt.Fprintf(os.Stderr, "Usage: %s <directory> [--write]\n", prog)
+		fmt.Fprintf(os.Stderr, "Usage: %s <directory> [--write] [--okf-version <v>]\n", prog)
+		return 1
+	}
+
+	if okfVersion == "" {
+		fmt.Fprintln(os.Stderr, "ERROR: --okf-version cannot be empty")
 		return 1
 	}
 
@@ -73,7 +90,7 @@ func run(argv []string) int {
 		return 1
 	}
 
-	out := render(target)
+	out := render(target, okfVersion)
 
 	if write {
 		if err := os.WriteFile(filepath.Join(target, "index.md"), []byte(out), 0o644); err != nil {
@@ -86,8 +103,9 @@ func run(argv []string) int {
 	return 0
 }
 
-// render builds the synthesized index for dir.
-func render(dir string) string {
+// render builds the synthesized index for dir. okfVersion is emitted into
+// bundle-root index.md frontmatter.
+func render(dir, okfVersion string) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
@@ -160,9 +178,10 @@ func render(dir string) string {
 			if c.typ != t {
 				continue
 			}
-			// Match bash order of branches: desc first, then title.
+			// OKF v0.2 §8: bullet separator is the ASCII hyphen "-", not
+			// the em-dash "—" the v0.1 indexer emitted.
 			if c.desc != "" {
-				sb.WriteString(fmt.Sprintf("* [%s](%s) \u2014 %s\n", c.title, c.file, c.desc))
+				sb.WriteString(fmt.Sprintf("* [%s](%s) - %s\n", c.title, c.file, c.desc))
 			} else if c.title != "" {
 				sb.WriteString(fmt.Sprintf("* [%s](%s)\n", c.title, c.file))
 			} else {
@@ -179,7 +198,7 @@ func render(dir string) string {
 			dirName := strings.TrimSuffix(d, "/")
 			desc := firstParagraph(filepath.Join(dir, d, "index.md"))
 			if desc != "" {
-				sb.WriteString(fmt.Sprintf("* [%s](%s) \u2014 %s\n", dirName, d, desc))
+				sb.WriteString(fmt.Sprintf("* [%s](%s) - %s\n", dirName, d, desc))
 			} else {
 				sb.WriteString(fmt.Sprintf("* [%s](%s)\n", dirName, d))
 			}

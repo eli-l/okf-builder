@@ -1,0 +1,168 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/eli-l/okf-builder/internal/bundle"
+	"github.com/eli-l/okf-builder/internal/frontmatter"
+)
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDetectVersion(t *testing.T) {
+	cases := []struct {
+		name string
+		meta *frontmatter.Meta
+		want string
+	}{
+		{"nil meta", nil, "unversioned"},
+		{"empty meta", &frontmatter.Meta{}, "unversioned"},
+		{"v0.1", &frontmatter.Meta{OKFVersion: "0.1"}, "0.1"},
+		{"v0.1.5", &frontmatter.Meta{OKFVersion: "0.1.5"}, "0.1"},
+		{"v0.2", &frontmatter.Meta{OKFVersion: "0.2"}, "0.2"},
+		{"v0.2.0", &frontmatter.Meta{OKFVersion: "0.2.0"}, "0.2"},
+		{"v-prefixed v0.2", &frontmatter.Meta{OKFVersion: "v0.2"}, "0.2"},
+		{"unknown future", &frontmatter.Meta{OKFVersion: "1.0"}, "unversioned"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := detectVersion(c.meta); got != c.want {
+				t.Errorf("detectVersion() = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestV02SoftSuggestionForMissingGenerated(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	// Concept with no `generated` (and no legacy `timestamp`).
+	writeFile(t, filepath.Join(dir, "concepts", "a.md"), "---\ntype: Metric\ntitle: A\ndescription: test\n---\n# A\n")
+	b, err := bundle.Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	concepts := b.Concepts()
+	if len(concepts) != 1 {
+		t.Fatalf("got %d concepts, want 1", len(concepts))
+	}
+	got := v02ConceptChecks(concepts[0])
+	if got < 2 {
+		// Expect at least: missing generated + missing status.
+		t.Errorf("v02ConceptChecks() = %d, want >= 2 (missing generated, missing status)", got)
+	}
+}
+
+func TestV02SoftSuggestionForLegacyTimestamp(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	// Concept with legacy `timestamp` instead of `generated`.
+	body := "---\ntype: Metric\ntitle: B\nstatus: stable\ntimestamp: 2026-01-01T00:00:00Z\n---\n# B\n"
+	writeFile(t, filepath.Join(dir, "concepts", "b.md"), body)
+	b, err := bundle.Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	concepts := b.Concepts()
+	got := v02ConceptChecks(concepts[0])
+	// Should report 1 (legacy timestamp). status is set, so missing-status shouldn't fire.
+	if got != 1 {
+		t.Errorf("v02ConceptChecks() = %d, want 1 (only legacy timestamp)", got)
+	}
+}
+
+func TestV02SoftSuggestionForCitationsBodyList(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	body := "---\ntype: Metric\ntitle: C\nstatus: stable\ngenerated: { by: human:test, at: 2026-01-01T00:00:00Z }\n---\n# C\n\n# Citations\n\n* https://example.com/a\n* https://example.com/b\n"
+	writeFile(t, filepath.Join(dir, "concepts", "c.md"), body)
+	b, err := bundle.Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	concepts := b.Concepts()
+	got := v02ConceptChecks(concepts[0])
+	if got != 1 {
+		t.Errorf("v02ConceptChecks() = %d, want 1 (only citations body)", got)
+	}
+}
+
+func TestV02SoftSuggestionAttestedComputationMissingRuntime(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	body := "---\ntype: Attested Computation\ntitle: Rev\nstatus: stable\ngenerated: { by: human:test, at: 2026-01-01T00:00:00Z }\n---\n# Computation\nSELECT 1\n"
+	writeFile(t, filepath.Join(dir, "computations", "rev.md"), body)
+	b, err := bundle.Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	concepts := b.Concepts()
+	got := v02ConceptChecks(concepts[0])
+	// missing runtime = 1
+	if got != 1 {
+		t.Errorf("v02ConceptChecks() = %d, want 1 (missing runtime)", got)
+	}
+}
+
+func TestV02AllFieldsPresentNoSuggestions(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "index.md"), "---\nokf_version: \"0.2\"\n---\n# Bundle\n")
+	body := "---\ntype: Metric\ntitle: D\ndescription: ok\nstatus: stable\ngenerated: { by: human:test, at: 2026-01-01T00:00:00Z }\nsources:\n  - id: a\n    resource: https://example.com\n---\n# D\n"
+	writeFile(t, filepath.Join(dir, "concepts", "d.md"), body)
+	b, err := bundle.Walk(dir)
+	if err != nil {
+		t.Fatalf("Walk: %v", err)
+	}
+	concepts := b.Concepts()
+	got := v02ConceptChecks(concepts[0])
+	if got != 0 {
+		t.Errorf("v02ConceptChecks() = %d, want 0", got)
+	}
+}
+
+func TestReadBody(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "x.md")
+	cases := []struct {
+		name, content, want string
+	}{
+		{
+			"with frontmatter",
+			"---\ntype: Metric\n---\n# Title\n\nbody line\n",
+			"# Title\n\nbody line\n",
+		},
+		{
+			"no frontmatter",
+			"# Title\n\nbody\n",
+			"",
+		},
+		{
+			"unterminated frontmatter",
+			"---\ntype: Metric\nbody\n",
+			"",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte(c.content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			got := readBody(path)
+			// Trim trailing whitespace differences from newline handling.
+			if strings.TrimRight(got, "\n") != strings.TrimRight(c.want, "\n") {
+				t.Errorf("readBody() = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

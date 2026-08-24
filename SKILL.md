@@ -167,7 +167,7 @@ When asked to update `log.md`:
 When asked to validate a bundle against OKF v0.2 conformance (§11):
 
 ```bash
-make okf-validate && ./build/okf-validate <bundle>
+./scripts/okf-validate <bundle>
 ```
 
 **Hard requirements** (§11):
@@ -194,10 +194,10 @@ When the user asks to upgrade a v0.1 bundle, or when validation flags `okf_versi
 
 ```bash
 # Dry-run first — see planned changes without touching disk.
-./build/okf-migrate-v01-to-v02 <bundle>
+./scripts/okf-migrate-v01-to-v02 <bundle>
 
 # Apply.
-./build/okf-migrate-v01-to-v02 <bundle> --write
+./scripts/okf-migrate-v01-to-v02 <bundle> --write
 ```
 
 The migrator applies four transforms per file:
@@ -211,9 +211,9 @@ The migrator applies four transforms per file:
 
 Actor override: if the concept already has a `verified:` list, the migrator stamps `human:migrated-from-v01` instead of `human:unknown` so the upgrade is auditable. Override the default with `--actor-default=<actor>`.
 
-**The transform is idempotent**: running the migrator twice on the same bundle produces the same output as running it once. After migration, run `./build/okf-validate <bundle>` to confirm zero soft suggestions remain.
+**The transform is idempotent**: running the migrator twice on the same bundle produces the same output as running it once. After migration, run `./scripts/okf-validate <bundle>` to confirm zero soft suggestions remain.
 
-Migration does NOT regenerate `index.md` — re-run `./build/okf-regenerate-index <dir> [--write]` after migration if you want ASCII-hyphen bullets (§8) at every level.
+Migration does NOT regenerate `index.md` — re-run `./scripts/okf-regenerate-index <dir> [--write]` after migration if you want ASCII-hyphen bullets (§8) at every level.
 
 ## Common pitfalls
 
@@ -230,17 +230,16 @@ Migration does NOT regenerate `index.md` — re-run `./build/okf-regenerate-inde
 
 ## Tools
 
-The canonical implementation is a set of Go binaries built from `src/` via the repo `Makefile` into `build/`. The legacy bash scripts in `src/scripts/legacy/` are kept for reference only.
+The skill ships four pre-compiled binaries in `./scripts/`:
 
-| Tool | Purpose |
+| Binary | Purpose |
 |---|---|
-| `make` (all) | Build all four binaries |
-| `okf-validate <bundle>` | Check hard conformance to OKF §11, plus v0.2 soft suggestions |
-| `okf-regenerate-index <dir>` | Synthesize `index.md` from frontmatter. `--write` to persist; `--okf-version <v>` to override the emitted version (default `0.2`) |
-| `okf-check-links <bundle>` | Find broken bundle-relative links (body + frontmatter `resource:` / `sources[].resource:`) |
-| `okf-migrate-v01-to-v02 <bundle>` | Upgrade a v0.1 bundle to v0.2 in place. `--write` to persist; `--actor-default=<a>` to override the default `generated.by` |
+| `./scripts/okf-validate <bundle>` | Check hard conformance to OKF §11, plus v0.2 soft suggestions |
+| `./scripts/okf-regenerate-index <dir>` | Synthesize `index.md` from frontmatter. `--write` to persist; `--okf-version <v>` to override the emitted version (default `0.2`) |
+| `./scripts/okf-check-links <bundle>` | Find broken bundle-relative links (body + frontmatter `resource:` / `sources[].resource:`) |
+| `./scripts/okf-migrate-v01-to-v02 <bundle>` | Upgrade a v0.1 bundle to v0.2 in place. `--write` to persist; `--actor-default=<a>` to override the default `generated.by` |
 
-All binaries exit non-zero on hard violations only; soft suggestions never block.
+All binaries exit non-zero on hard violations only; soft suggestions never block. The deprecated bash validators under `./scripts/legacy/` are kept for users still on v0.1 — they are NOT maintained alongside the Go binaries, prefer the Go versions.
 
 ## Style
 
@@ -255,4 +254,3 @@ All binaries exit non-zero on hard violations only; soft suggestions never block
 - **Spec**: <https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md>
 - **Agent Skills standard**: <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview>
 - **Authoring best practices**: <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
-- **Example bundle**: see `examples/example-bundle/` (a v0.2-conformant three-concept catalog spanning `services/`, `metrics/`, and `finance/`).

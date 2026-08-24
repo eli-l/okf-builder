@@ -4,11 +4,10 @@
 #
 # For each OS/arch in the matrix, this workflow:
 #   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
-#   2. Assembles a source-free archive root: SKILL.md, README.md, LICENSE,
-#      Makefile, .gitignore, scripts/ (binaries + legacy bash
-#      validators), examples/. Neither src/ nor build-archive.sh
-#      are shipped — consumers either use the binaries as-is or
-#      clone the repo at the tagged commit to rebuild.
+#   2. Assembles a minimum Agent Skills archive root: SKILL.md +
+#      scripts/ (the four binaries + the legacy/ bash validators).
+#      No README, LICENSE, Makefile, examples, or .gitignore — the
+#      archive is the smallest surface that still works as a skill.
 #   3. Packs the root as either tar.gz (Linux, macOS) or zip (Windows).
 #   4. Uploads the packed archive to the GitHub release for the pushed tag.
 #
@@ -87,11 +86,10 @@ jobs:
         run: |
           ROOT="$ROOT"
           mkdir -p "$ROOT/scripts/legacy"
-          cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
-          cp -R examples "$ROOT/"
-          # Ship the legacy bash scripts (fallback path for v0.1 users)
-          # but NOT build-archive.sh — consumers either use the
-          # binaries as-is or clone the repo at the tagged commit.
+          cp SKILL.md "$ROOT/"
+          # Ship the legacy bash scripts (fallback path for v0.1 users).
+          # No README, LICENSE, Makefile, examples, .gitignore — the
+          # archive is the smallest surface that still works as a skill.
           cp -R src/scripts/legacy "$ROOT/scripts/"
           mv staging/bin/* "$ROOT/scripts/"
           rmdir staging/bin staging

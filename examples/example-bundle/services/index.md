@@ -1,3 +1,4 @@
-# Services
+# Service
 
-* [Inventory Service](inventory.md) — Tracks stock levels and reservations for the warehouse.
+* [Inventory Service](inventory.md) - Tracks stock levels and reservations for the warehouse.
+

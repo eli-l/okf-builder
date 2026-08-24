@@ -1,6 +1,6 @@
 // Command okf-regenerate-index synthesizes an index.md for a directory by
 // grouping its concepts by 'type' frontmatter field and listing subdirectories
-// last. It replaces scripts-bash/regenerate-index.sh.
+// last. It replaces srv/scripts/legacy/regenerate-index.sh.
 //
 // Unlike the legacy script, frontmatter is parsed from the delimited block
 // only (via internal/frontmatter), so markdown tables in concept bodies can

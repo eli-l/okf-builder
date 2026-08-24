@@ -1,7 +1,7 @@
 # okf-builder — Go toolchain
 #
 # The Go binaries in build/ are the canonical implementation; the legacy
-# bash scripts live in scripts-bash/ and are not used by these targets.
+# bash scripts live in srv/scripts/legacy/ and are not used by these targets.
 
 BIN_DIR ?= build
 

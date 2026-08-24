@@ -3,7 +3,7 @@
 # build-archive.sh — local mirror of the release pipeline.
 #
 # Usage:
-#   scripts/build-archive.sh <os> <arch> [version]
+#   src/scripts/build-archive.sh <os> <arch> [version]
 #
 #   os      linux | darwin | windows
 #   arch    amd64 | arm64
@@ -56,8 +56,8 @@ export GOOS="$OS"
 export GOARCH="$ARCH"
 export CGO_ENABLED="0"
 
-# Resolve repo root (this script lives in scripts/, so one level up).
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Resolve repo root (this script lives in src/scripts/, so two levels up).
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 
 STAGING="$(mktemp -d)"
@@ -82,7 +82,11 @@ file "$STAGING"/*
 echo "==> assembling archive root: $ROOT"
 mkdir -p "$ROOT/bin"
 cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
-cp -R src scripts-bash examples "$ROOT/"
+cp -R src examples "$ROOT/"
+# Include the legacy bash scripts under srv/scripts/legacy/ so existing
+# users still get a copy in the release archive.
+mkdir -p "$ROOT/srv/scripts"
+cp -R srv/scripts/legacy "$ROOT/srv/scripts/"
 rm -rf "$ROOT/src/build" "$ROOT/build"
 mv "$STAGING"/* "$ROOT/bin/"
 rmdir "$STAGING"

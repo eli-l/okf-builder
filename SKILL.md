@@ -230,7 +230,7 @@ Migration does NOT regenerate `index.md` — re-run `./build/okf-regenerate-inde
 
 ## Tools
 
-The canonical implementation is a set of Go binaries built from `src/` via the repo `Makefile` into `build/`. The legacy bash scripts in `scripts-bash/` are kept for reference only.
+The canonical implementation is a set of Go binaries built from `src/` via the repo `Makefile` into `build/`. The legacy bash scripts in `srv/scripts/legacy/` are kept for reference only.
 
 | Tool | Purpose |
 |---|---|

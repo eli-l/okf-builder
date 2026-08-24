@@ -1,5 +1,5 @@
 // Command okf-validate checks a directory against OKF conformance
-// requirements (spec §11). It replaces scripts-bash/validate.sh.
+// requirements (spec §11). It replaces srv/scripts/legacy/validate.sh.
 //
 // Hard requirements (per §11) are unchanged across v0.1 and v0.2:
 //

@@ -5,7 +5,7 @@
 # Scans all .md files for markdown links of the form (/path/to/x.md) where
 # the path starts with /, and checks whether <bundle>/<path> exists.
 #
-# Usage: scripts/check-links.sh <bundle>
+# Usage: srv/scripts/legacy/check-links.sh <bundle>
 # Exit:  0 = no broken links, 1 = broken links found, 2 = usage error
 
 set -u

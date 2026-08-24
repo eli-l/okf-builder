@@ -1,9 +1,18 @@
 ---
-type: Metric
-title: Daily Active Users
 description: Count of unique users with at least one session in a UTC day.
-tags: [growth, engagement, north-star]
-timestamp: 2026-06-14T06:00:00Z
+generated:
+    at: "2026-06-14T06:00:00Z"
+    by: human:unknown
+sources:
+    - resource: https://example.com/wiki/metrics/dau
+      title: Internal metrics spec
+status: stable
+tags:
+    - growth
+    - engagement
+    - north-star
+title: Daily Active Users
+type: Metric
 ---
 
 # Definition
@@ -16,7 +25,3 @@ A user is "active" on day `D` if they have at least one session whose
 Computed from the `events.sessions` table; see the
 [Inventory Service](/services/inventory.md) for the operational context
 that indirectly drives session volume.
-
-# Citations
-
-[1] [Internal metrics spec](https://example.com/wiki/metrics/dau)

@@ -1,10 +1,18 @@
 ---
-type: Service
-title: Inventory Service
 description: Tracks stock levels and reservations for the warehouse.
+generated:
+    at: "2026-06-14T06:00:00Z"
+    by: human:unknown
 resource: https://example.com/services/inventory
-tags: [inventory, warehouse]
-timestamp: 2026-06-14T06:00:00Z
+sources:
+    - resource: https://example.com/docs/inventory
+      title: Service docs
+status: stable
+tags:
+    - inventory
+    - warehouse
+title: Inventory Service
+type: Service
 ---
 
 # API
@@ -23,7 +31,3 @@ curl https://example.com/stock/FLM-petg-black-175
 # Related
 
 - Stock movements feed the [Daily Active Users metric](/metrics/daily-active-users.md) only indirectly; this service is operational, not user-facing.
-
-# Citations
-
-[1] [Service docs](https://example.com/docs/inventory)

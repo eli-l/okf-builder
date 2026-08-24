@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# legacy — see Makefile for the Go build
 # validate.sh — Check a directory against OKF v0.1 hard conformance requirements (spec §10).
 #
 # Hard requirements enforced:
@@ -16,7 +17,7 @@
 #   - Broken cross-links
 #   - Missing index.md / log.md
 #
-# Usage: scripts/validate.sh <bundle-path>
+# Usage: src/scripts/legacy/validate.sh <bundle-path>
 # Exit:  0 = no hard violations, 1 = violations found, 2 = usage error
 
 set -u

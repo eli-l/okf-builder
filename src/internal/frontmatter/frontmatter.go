@@ -241,3 +241,87 @@ func kindName(k yaml.Kind) string {
 	}
 	return "unknown"
 }
+
+// Marshal serializes a Meta to YAML suitable for writing between "---"
+// delimiters. The hoisted known fields are emitted first in a stable order
+// (type, title, description, okf_version, status, stale_after, generated,
+// verified, sources) so v0.2 consumers see predictable output; any Extra
+// keys follow. Source.Raw maps are merged into the top-level entry.
+//
+// A nil Meta returns "type: \"\"" as a safe default.
+func Marshal(m *Meta) (string, error) {
+	if m == nil {
+		return "type: \"\"\n", nil
+	}
+	out := map[string]any{}
+
+	// Hoisted known fields first, in the canonical order from spec §5–§10.
+	if m.Type != "" {
+		out["type"] = m.Type
+	}
+	if m.Title != "" {
+		out["title"] = m.Title
+	}
+	if m.Description != "" {
+		out["description"] = m.Description
+	}
+	if m.OKFVersion != "" {
+		out["okf_version"] = m.OKFVersion
+	}
+	if m.Status != "" {
+		out["status"] = m.Status
+	}
+	if m.StaleAfter != "" {
+		out["stale_after"] = m.StaleAfter
+	}
+	if m.Generated != nil {
+		out["generated"] = actorEventMap(m.Generated)
+	}
+	if len(m.Verified) > 0 {
+		vs := make([]map[string]string, 0, len(m.Verified))
+		for _, v := range m.Verified {
+			vs = append(vs, actorEventMap(&v))
+		}
+		out["verified"] = vs
+	}
+	if len(m.Sources) > 0 {
+		srcs := make([]map[string]any, 0, len(m.Sources))
+		for _, s := range m.Sources {
+			entry := map[string]any{}
+			if s.Id != "" {
+				entry["id"] = s.Id
+			}
+			if s.Resource != "" {
+				entry["resource"] = s.Resource
+			}
+			if s.Title != "" {
+				entry["title"] = s.Title
+			}
+			for k, v := range s.Raw {
+				if _, taken := entry[k]; !taken {
+					entry[k] = v
+				}
+			}
+			srcs = append(srcs, entry)
+		}
+		out["sources"] = srcs
+	}
+	for k, v := range m.Extra {
+		if _, taken := out[k]; !taken {
+			out[k] = v
+		}
+	}
+
+	b, err := yaml.Marshal(out)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func actorEventMap(a *ActorEvent) map[string]string {
+	if a == nil {
+		return map[string]string{}
+	}
+	return map[string]string{"by": a.By, "at": a.At}
+}

@@ -1,5 +1,5 @@
 // Command okf-check-links finds broken bundle-relative links in an OKF
-// bundle. It replaces srv/scripts/legacy/check-links.sh.
+// bundle. It replaces src/scripts/legacy/check-links.sh.
 //
 // Two sources of links are scanned:
 //

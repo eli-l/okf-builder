@@ -83,10 +83,10 @@ echo "==> assembling archive root: $ROOT"
 mkdir -p "$ROOT/bin"
 cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
 cp -R src examples "$ROOT/"
-# Include the legacy bash scripts under srv/scripts/legacy/ so existing
-# users still get a copy in the release archive.
-mkdir -p "$ROOT/srv/scripts"
-cp -R srv/scripts/legacy "$ROOT/srv/scripts/"
+# Include the legacy bash scripts under src/scripts/legacy/ so existing
+# users still get a copy in the release archive. The archive mirrors
+# the repo layout so the bash scripts are always reachable from src/.
+cp -R src/scripts/legacy "$ROOT/src/scripts/"
 rm -rf "$ROOT/src/build" "$ROOT/build"
 mv "$STAGING"/* "$ROOT/bin/"
 rmdir "$STAGING"

@@ -5,7 +5,7 @@
 # For each OS/arch in the matrix, this workflow:
 #   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
 #   2. Assembles the archive root: SKILL.md, README.md, LICENSE, Makefile,
-#      .gitignore, bin/, src/, srv/scripts/legacy/, examples/. The bin/
+#      .gitignore, bin/, src/ (including src/scripts/legacy/), examples/.
 #      directory holds the freshly built binaries; the rest is sourced
 #      from the repo so every archive is self-contained and re-buildable
 #      via `make`.
@@ -86,12 +86,12 @@ jobs:
           ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
         run: |
           ROOT="$ROOT"
-          mkdir -p "$ROOT/bin" "$ROOT/srv/scripts"
+          mkdir -p "$ROOT/bin"
           cp SKILL.md README.md LICENSE Makefile .gitignore "$ROOT/"
           cp -R src examples "$ROOT/"
-          # Include the legacy bash scripts under srv/scripts/legacy/ so
+          # Include the legacy bash scripts under src/scripts/legacy/ so
           # existing users still get a copy in the release archive.
-          cp -R srv/scripts/legacy "$ROOT/srv/scripts/"
+          cp -R src/scripts/legacy "$ROOT/src/scripts/"
           # Source dir has its own build/ from local dev — make sure none leaks.
           rm -rf "$ROOT/src/build" "$ROOT/build"
           mv staging/bin/* "$ROOT/bin/"

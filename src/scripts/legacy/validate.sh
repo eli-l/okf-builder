@@ -17,7 +17,7 @@
 #   - Broken cross-links
 #   - Missing index.md / log.md
 #
-# Usage: srv/scripts/legacy/validate.sh <bundle-path>
+# Usage: src/scripts/legacy/validate.sh <bundle-path>
 # Exit:  0 = no hard violations, 1 = violations found, 2 = usage error
 
 set -u

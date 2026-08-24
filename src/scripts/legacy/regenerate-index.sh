@@ -5,7 +5,7 @@
 # Groups concepts by their 'type' frontmatter field, lists subdirectories last.
 # Uses yq if available; falls back to a simple grep-based parser otherwise.
 #
-# Usage: srv/scripts/legacy/regenerate-index.sh <directory> [--write]
+# Usage: src/scripts/legacy/regenerate-index.sh <directory> [--write]
 #   --write   Write to <directory>/index.md (default: print to stdout)
 # Exit:  0 = ok, 1 = error
 

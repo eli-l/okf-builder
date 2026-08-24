@@ -32,7 +32,7 @@ Compatible with: [Claude Code](https://code.claude.com/docs/en/skills), the Clau
 │   │   ├── okf-check-links/               # Find broken bundle-relative links (body + frontmatter paths)
 │   │   └── okf-migrate-v01-to-v02/        # In-place v0.1 -> v0.2 bundle upgrader (idempotent)
 │   └── internal/                       # Shared packages (frontmatter, bundle)
-├── srv/scripts/legacy/                # Legacy bash scripts (see Makefile for the Go build)
+├── src/scripts/legacy/               # Legacy bash scripts (see Makefile for the Go build)
 │   ├── validate.sh
 │   ├── regenerate-index.sh
 │   └── check-links.sh

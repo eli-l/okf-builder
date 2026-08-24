@@ -3,16 +3,26 @@
 # Triggered by pushing a tag that matches v* (e.g. v0.2.0, v0.2.0-rc1).
 #
 # For each OS/arch in the matrix, this workflow:
-#   1. Cross-compiles the four Go binaries (CGO disabled, stripped of symbol table).
-#   2. Assembles a minimum Agent Skills archive root: SKILL.md +
-#      scripts/ (the four binaries + the legacy/ bash validators).
-#      No README, LICENSE, Makefile, examples, or .gitignore — the
-#      archive is the smallest surface that still works as a skill.
-#   3. Packs the root as either tar.gz (Linux, macOS) or zip (Windows).
+#   1. Cross-compiles the four Go binaries (CGO disabled, stripped of
+#      symbol table) into dist/scripts/ — the same path the Makefile
+#      uses, so local builds and CI builds produce the same layout.
+#   2. Stages dist/ for the archive: SKILL.md is copied to dist/
+#      (legacy bash scripts under dist/scripts/legacy/ are already
+#      tracked in the repo and need no copy step).
+#   3. Packs dist/ flat — `cd dist && tar -czf ... .` so consumers
+#      extract to SKILL.md + scripts/ directly (no inner wrapper).
 #   4. Uploads the packed archive to the GitHub release for the pushed tag.
 #
-# Naming: okf-builder_<version-without-v>_<os>_<arch>.{tar.gz|zip},
-# matching the GoReleaser convention. Inner directory uses the same name.
+# Archive layout (flat, after extraction):
+#   SKILL.md
+#   scripts/
+#     ├── okf-validate
+#     ├── okf-regenerate-index
+#     ├── okf-check-links
+#     ├── okf-migrate-v01-to-v02
+#     └── legacy/                  # deprecated bash validators
+#
+# Archive filename: okf-builder_<version-without-v>_<os>_<arch>.{tar.gz|zip}.
 
 name: release
 
@@ -62,50 +72,47 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Cross-compile binaries
+      - name: Cross-compile binaries into dist/scripts/
         env:
           GOOS: ${{ matrix.os }}
           GOARCH: ${{ matrix.arch }}
           CGO_ENABLED: "0"
         working-directory: src
         run: |
-          mkdir -p ../staging/bin
+          mkdir -p ../dist/scripts
           for bin in okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02; do
             go build -trimpath -buildvcs=false -ldflags "-s -w" \
-              -o "../staging/bin/${bin}${{ matrix.ext }}" \
+              -o "../dist/scripts/${bin}${{ matrix.ext }}" \
               "./cmd/${bin}"
           done
 
       - name: Verify ELF / Mach-O / PE header
         run: |
-          file staging/bin/* || true
+          file dist/scripts/* || true
 
-      - name: Assemble archive root
+      - name: Stage dist/ for archive
         env:
           ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
         run: |
           ROOT="$ROOT"
-          mkdir -p "$ROOT/scripts/legacy"
-          cp SKILL.md "$ROOT/"
-          # Ship the legacy bash scripts (fallback path for v0.1 users).
-          # No README, LICENSE, Makefile, examples, .gitignore — the
-          # archive is the smallest surface that still works as a skill.
-          cp -R src/scripts/legacy "$ROOT/scripts/"
-          mv staging/bin/* "$ROOT/scripts/"
-          rmdir staging/bin staging
-          echo "::group::Archive layout ($ROOT)"
-          find "$ROOT" -type f | sort
+          # SKILL.md is the only pre-existing file that needs to be
+          # staged. The legacy bash scripts are already in
+          # dist/scripts/legacy/ (committed to the repo).
+          cp SKILL.md dist/SKILL.md
+          echo "::group::dist/ layout"
+          find dist -type f | sort
           echo "::endgroup::"
+          echo "ROOT=$ROOT" >> "$GITHUB_ENV"
 
-      - name: Pack archive
+      - name: Pack archive (flat — cd dist && archive .)
         env:
           ROOT: okf-builder_${{ steps.ver.outputs.version }}_${{ matrix.os }}_${{ matrix.arch }}
         run: |
           ROOT="$ROOT"
           if [ "${{ matrix.archive }}" = "tar.gz" ]; then
-            tar -C "$(dirname "$ROOT")" -czf "${ROOT}.tar.gz" "$ROOT"
+            (cd dist && tar -czf "../${ROOT}.tar.gz" .)
           else
-            (cd "$ROOT" && zip -qr "../${ROOT}.zip" .)
+            (cd dist && zip -qr "../${ROOT}.zip" .)
           fi
           echo "Archive size:"
           ls -lh "${ROOT}".${{ matrix.archive }}

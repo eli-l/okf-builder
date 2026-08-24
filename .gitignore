@@ -25,11 +25,20 @@ __pycache__/
 .venv/
 venv/
 
-# Build / dist
-dist/
+# Built Go binaries (per-platform artifacts — do not commit, build locally
+# or via 'make' / release.yml). The legacy bash scripts under
+# dist/scripts/legacy/ ARE committed (they're source, just stored in
+# dist/ because they ship alongside the binaries in the archive).
+dist/SKILL.md
+dist/scripts/okf-*
 build/
 out/
+
+# Generated archives (built locally by build-archive.sh or by the
+# release workflow; never commit).
 *.tgz
+*.tar.gz
+*.zip
 
 # Logs
 *.log

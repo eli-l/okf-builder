@@ -9,12 +9,12 @@
 #   arch    amd64 | arm64
 #   version defaults to "dev" (use the literal string when not on a tag)
 #
-# Cross-compiles the four binaries for <os>/<arch>, assembles the same
-# archive layout that release.yml uses, and writes the packed file to
-# dist/. The archive contains NO Go source — only the pre-compiled
-# binaries under scripts/, the legacy bash scripts under scripts/legacy/,
-# the example bundle, and the docs. Prints the archive layout so you
-# can eyeball it before tagging.
+# Cross-compiles the four binaries for <os>/<arch> into dist/scripts/,
+# copies SKILL.md into dist/, and packs the entire dist/ as a flat
+# archive (no inner wrapper — `tar -C dist -czf ... .` so consumers
+# extract directly to SKILL.md + scripts/). The legacy bash scripts
+# under dist/scripts/legacy/ are already in place (committed to the
+# repo) and ship with the archive as-is.
 #
 # Requires: bash, go (1.24+), tar, zip (only when os=windows).
 
@@ -63,55 +63,39 @@ export CGO_ENABLED="0"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO"
 
-STAGING="$(mktemp -d)"
-trap 'rm -rf "$STAGING"' EXIT
-
-ROOT="okf-builder_${VERSION}_${OS}_${ARCH}"
-
 echo "==> cross-compiling ${OS}/${ARCH} (CGO disabled, stripped)"
 echo "    go: $(go version)"
+mkdir -p dist/scripts
+# Clear stale platform binaries from previous runs so the archive
+# doesn't ship both linux and windows executables.
+rm -f dist/scripts/okf-* dist/scripts/*.exe
 (
   cd src
   for bin in okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02; do
     go build -trimpath -buildvcs=false -ldflags "-s -w" \
-      -o "${STAGING}/${bin}${EXT}" \
+      -o "../dist/scripts/${bin}${EXT}" \
       "./cmd/${bin}"
   done
 )
 
 echo "==> inspecting binaries"
-file "$STAGING"/*
+file dist/scripts/*
 
-echo "==> assembling archive root: $ROOT"
-# Final archive layout (minimum Agent Skills surface):
-#   ROOT/
-#   ├── SKILL.md
-#   └── scripts/
-#       ├── okf-validate
-#       ├── okf-regenerate-index
-#       ├── okf-check-links
-#       ├── okf-migrate-v01-to-v02
-#       └── legacy/          # deprecated bash validators (v0.1 fallback)
-#
-# No README, no LICENSE, no Makefile, no examples, no .gitignore.
-# SKILL.md carries the procedure; scripts/ carry the binaries.
-mkdir -p "$ROOT/scripts/legacy"
-cp SKILL.md "$ROOT/"
-cp -R src/scripts/legacy "$ROOT/scripts/"
-mv "$STAGING"/* "$ROOT/scripts/"
-rmdir "$STAGING"
+echo "==> staging dist/ for archive"
+# Copy SKILL.md (the only pre-existing file that ships in the archive).
+# Legacy bash scripts are already in dist/scripts/legacy/ (committed).
+cp SKILL.md dist/SKILL.md
 
-echo "==> archive layout"
-find "$ROOT" -type f | sort
+echo "==> dist/ layout"
+find dist -type f | sort
 
-echo "==> packing"
-mkdir -p dist
+echo "==> packing (flat — cd dist && archive .)"
+ROOT="okf-builder_${VERSION}_${OS}_${ARCH}"
 if [[ "$ARCHIVE" == "tar.gz" ]]; then
-  tar -C . -czf "dist/${ROOT}.tar.gz" "$ROOT"
+  (cd dist && tar -czf "../${ROOT}.tar.gz" .)
 else
-  (cd "$ROOT" && zip -qr "../dist/${ROOT}.zip" .)
+  (cd dist && zip -qr "../${ROOT}.zip" .)
 fi
-ls -lh "dist/${ROOT}.${ARCHIVE}"
+ls -lh "${ROOT}.${ARCHIVE}"
 
 echo "==> done"
-rm -rf "$ROOT"

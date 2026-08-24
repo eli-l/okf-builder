@@ -31,15 +31,22 @@ okf-builder/
 ├── Makefile                     # Local dev: build/test/vet/fmt/clean
 ├── docs/                        # Contributor docs (this bundle)
 ├── examples/example-bundle/     # v0.2-conformant sample for manual testing
+├── dist/                        # Build artifacts + archive staging (committed in part)
+│   ├── SKILL.md                 #   copy of root SKILL.md (staged at build time)
+│   └── scripts/
+│       ├── okf-validate         #   built (per-platform, gitignored)
+│       ├── okf-regenerate-index #   built (per-platform, gitignored)
+│       ├── okf-check-links      #   built (per-platform, gitignored)
+│       ├── okf-migrate-v01-to-v02 #  built (per-platform, gitignored)
+│       └── legacy/              #   deprecated bash validators (committed)
 ├── src/
 │   ├── go.mod / go.sum          # Module: github.com/eli-l/okf-builder, Go 1.26.6
 │   ├── cmd/                     # Four CLI binaries (one package each)
-│   ├── internal/                # Shared library code
-│   └── scripts/                 # Local mirror of release pipeline
+│   └── internal/                # Shared library code
 └── .github/workflows/           # ci.yml + release.yml
 ```
 
-The `src/` directory is the only Go module. Everything that compiles lives under it. The repo root carries docs, examples, the Makefile, and the skill docs — those don't compile.
+The `src/` directory is the only Go module. Everything that compiles lives under it. The `dist/` directory is the build artifact dir — the Makefile writes binaries there, the release workflow copies SKILL.md there, and the archive is a flat tar of its contents (see [release.md](/release.md)).
 
 ## Package layering
 

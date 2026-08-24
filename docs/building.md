@@ -32,21 +32,23 @@ The CI workflow pins the same Go version via `actions/setup-go@v5` with `go-vers
 ## Targets
 
 ```
-make                # build all four binaries into build/
+make                # build all four binaries into dist/scripts/
 make okf-validate   # build just one binary
 make test           # go test ./... from src/
 make vet            # go vet ./... from src/
 make fmt            # gofmt -w on all *.go in src/
-make clean          # remove build/
+make clean          # remove built binaries (preserves dist/scripts/legacy/)
 ```
 
-`make` defaults to building all four. The per-binary targets are useful when iterating on one: `make okf-validate && ./build/okf-validate examples/example-bundle`.
+`make` defaults to building all four. The per-binary targets are useful when iterating on one: `make okf-validate && ./dist/scripts/okf-validate examples/example-bundle`.
 
 ## Where things land
 
-- `build/okf-{validate,regenerate-index,check-links,migrate-v01-to-v02}` — the built binaries.
+- `dist/scripts/okf-{validate,regenerate-index,check-links,migrate-v01-to-v02}` — the built binaries (gitignored — platform-specific).
+- `dist/scripts/legacy/` — the deprecated bash validators (committed — they ship alongside the binaries in the archive).
+- `dist/SKILL.md` — only created during the release archive flow (see [release.md](/release.md)); not present after a plain `make`.
 - `src/` is the module root for `go` commands. The Makefile already `cd src`s before running `go` so you don't have to.
-- `BIN_DIR` defaults to `build` and can be overridden: `make BIN_DIR=out`.
+- `DIST` defaults to `dist` and can be overridden: `make DIST=out`.
 
 ## Test workflow
 
@@ -77,7 +79,7 @@ make fmt
 cd src
 GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 \
   go build -trimpath -buildvcs=false -ldflags "-s -w" \
-  -o ../build/okf-validate ./cmd/okf-validate
+  -o ../dist/scripts/okf-validate ./cmd/okf-validate
 ```
 
 This is what `src/scripts/build-archive.sh` does for the full matrix. Use the script if you want to validate the exact release build flags; use the inline form if you're iterating on a one-off target.
@@ -86,10 +88,10 @@ This is what `src/scripts/build-archive.sh` does for the full matrix. Use the sc
 
 ```bash
 make okf-validate
-./build/okf-validate examples/example-bundle
-./build/okf-check-links examples/example-bundle
-./build/okf-regenerate-index examples/example-bundle    # dry-run, prints to stdout
-./build/okf-regenerate-index examples/example-bundle --write
+./dist/scripts/okf-validate examples/example-bundle
+./dist/scripts/okf-check-links examples/example-bundle
+./dist/scripts/okf-regenerate-index examples/example-bundle    # dry-run, prints to stdout
+./dist/scripts/okf-regenerate-index examples/example-bundle --write
 ```
 
 The example bundle is a small three-concept v0.2 catalog spanning `services/`, `metrics/`, and `finance/`. It's the fastest sanity check that your change didn't break the conformant-bundle path.

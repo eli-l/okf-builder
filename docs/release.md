@@ -58,12 +58,11 @@ GOOS=<os> GOARCH=<arch> CGO_ENABLED=0
 
 ## Archive layout
 
-The archive is the smallest surface that still works as a skill:
+The archive is a flat tar/zip of the repo's `dist/` directory — no inner wrapper, no versioned root. After extraction, the consumer sees exactly the contents of `dist/`:
 
 ```
-okf-builder_<ver>_<os>_<arch>/
-├── SKILL.md
-└── scripts/
+SKILL.md
+scripts/
     ├── okf-validate
     ├── okf-regenerate-index
     ├── okf-check-links
@@ -71,17 +70,30 @@ okf-builder_<ver>_<os>_<arch>/
     └── legacy/         # deprecated bash validators (v0.1 fallback)
 ```
 
+The packing step is `(cd dist && tar -czf ../<name>.tar.gz .)` for tar.gz or `(cd dist && zip -qr ../<name>.zip .)` for zip. The archive filename is still versioned (e.g. `okf-builder_0.2.0-alpha_linux_amd64.tar.gz`), but the *contents* have no such wrapper.
+
+### Where the archive contents come from
+
+| In the archive | Source in the repo |
+|---|---|
+| `SKILL.md` | Copied from repo root to `dist/SKILL.md` during archive assembly |
+| `scripts/okf-*` | Built into `dist/scripts/` by `make` or by the release workflow's cross-compile step |
+| `scripts/legacy/*.sh` | Already in `dist/scripts/legacy/` — committed to the repo, no copy step |
+
+`dist/scripts/legacy/` is the canonical home for the deprecated bash validators. They moved out of `src/scripts/legacy/` because the release archive assembles from `dist/`, not `src/`.
+
 The archive is what an OpenClaw / Claude Code consumer installs into their skills directory. **Archive layout is API** — changing it is a breaking change for consumers who scripted the install path. Think hard before tagging.
 
 ## The local mirror
 
-`.github/workflows/release.yml` and `src/scripts/build-archive.sh` do the same work. **Keep them in sync.** The script is the local mirror used for testing without pushing tags; the workflow is the production version. Both must produce byte-identical archives given the same inputs.
+`.github/workflows/release.yml` and `src/scripts/build-archive.sh` do the same work. **Keep them in sync.** The script is the local mirror used for testing without pushing tags; the workflow is the production version. Both build into `dist/scripts/` and pack `(cd dist && archive .)` for the same flat output.
 
 To validate a tag locally before pushing:
 
 ```bash
+make clean   # remove stale platform binaries
 bash src/scripts/build-archive.sh linux amd64 0.2.0-rc1
-# Inspect dist/okf-builder_0.2.0-rc1_linux_amd64.tar.gz
+# Inspect okf-builder_0.2.0-rc1_linux_amd64.tar.gz (flat — SKILL.md + scripts/ at root)
 ```
 
 If you change the workflow, mirror the change in the script in the same commit.

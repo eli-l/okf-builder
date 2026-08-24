@@ -1,9 +1,11 @@
 # okf-builder — Go toolchain
 #
-# The Go binaries in build/ are the canonical implementation; the legacy
-# bash scripts live in src/scripts/legacy/ and are not used by these targets.
+# The Go binaries in dist/scripts/ are the canonical implementation;
+# the legacy bash scripts are stored in dist/scripts/legacy/ (committed
+# to the repo — they're source files, just kept next to the binaries
+# they parallel because that's where they ship in the release archive).
 
-BIN_DIR ?= build
+DIST ?= dist
 
 GO      ?= go
 GOFLAGS ?=
@@ -15,9 +17,10 @@ BINS := okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02
 all: $(BINS)
 
 # Pattern rule for the per-binary targets: `make okf-validate` builds only that
-# binary; `make` builds all three.
+# binary; `make` builds all four.
 $(BINS): %: FORCE
-	cd src && $(GO) build $(GOFLAGS) -o ../$(BIN_DIR)/$@ ./cmd/$@
+	@mkdir -p $(DIST)/scripts
+	cd src && $(GO) build $(GOFLAGS) -o ../$(DIST)/scripts/$@ ./cmd/$@
 
 # Always rebuild (binaries have no source prerequisites in this shape).
 .PHONY: FORCE
@@ -32,5 +35,7 @@ fmt:
 vet:
 	cd src && $(GO) vet ./...
 
+# Remove only the built binaries. The legacy/ subdir under dist/scripts/
+# holds tracked source files — leave them alone.
 clean:
-	rm -rf $(BIN_DIR)
+	rm -f $(DIST)/scripts/okf-* $(DIST)/scripts/*.exe

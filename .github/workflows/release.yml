@@ -51,7 +51,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          # Pin to the exact patch version required by src/go.mod.
+          go-version: "1.26.6"
           cache-dependency-path: src/go.sum
 
       - name: Resolve version

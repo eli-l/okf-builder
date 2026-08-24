@@ -28,3 +28,11 @@
   - Consumer install instructions rewritten: archive is flat (`SKILL.md` + `scripts/` at root), so the right command is `tar -xzf <tarball> -C ~/.openclaw/workspace/skills/okf-builder`. Removed the obsolete 'drop okf-builder_<ver>_<os>_<arch>/ into skills dir' wording.
   - Added 'Why is dist/ partly tracked?' callout below the layout tree so readers don't get confused by the mixed committed/gitignored state.
 - **No source changes, no release republish** — README is not shipped in the archive.
+
+## 2026-08-24
+
+- **Repositioned README + GitHub About as 'skill for authoring/validating docs'** (`agent:dave`).
+  - New GitHub About: 'Agent Skills toolchain for OKF (Open Knowledge Format) knowledge catalogs — author, validate, and migrate bundles of markdown + YAML frontmatter that humans and agents can both read. Ships as a skill for Claude Code and OpenClaw.' — drops the v0.1 version reference (was stale; we ship v0.2) and the 'Claude API' runtime claim (not in our README).
+  - README intro now leads with what OKF is and what this skill does for it (author/validate/migrate/read catalogs), not 'Go toolchain for v0.2'.
+  - Spec version moved out of the lead and into a dedicated 'Spec compatibility: OKF v0.2' callout below the intro — visible but not in the headline.
+- **No source changes, no release republish** — README and About are not shipped in the archive (which contains only SKILL.md + scripts/).

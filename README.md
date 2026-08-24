@@ -1,10 +1,10 @@
 # okf-builder
 
-A [Go toolchain](https://go.dev) for working with **OKF (Open Knowledge Format) v0.2** bundles — directories of markdown files with YAML frontmatter that capture knowledge (metadata, context, and curated insight around data and systems) in a form that is both human- and agent-friendly.
+An [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) toolchain for [**OKF (Open Knowledge Format)**](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) knowledge catalogs. OKF is a convention for directories of markdown files with YAML frontmatter that capture context, decisions, and curated insight around data and systems in a form both humans and agents can read. This repository hosts the skill that agents use to **author, validate, migrate, and read** those catalogs — turning free-form notes into a structured, queryable knowledge base that survives across sessions.
 
-The four pre-compiled binaries (`okf-validate`, `okf-regenerate-index`, `okf-check-links`, `okf-migrate-v01-to-v02`) ship as an [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)-compatible package for [Claude Code](https://code.claude.com/docs/en/skills), the [OpenClaw](https://github.com/openclaw/openclaw) workspace, and any other Agent Skills runtime.
+The skill ships as four pre-compiled Go binaries — `okf-validate`, `okf-regenerate-index`, `okf-check-links`, `okf-migrate-v01-to-v02` — packaged with a `SKILL.md` procedure in the [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview) format. Drop the archive into any Agent Skills runtime (Claude Code, OpenClaw, ...) and the agents running there can pick it up directly.
 
-> 📖 OKF spec: [GoogleCloudPlatform/knowledge-catalog — `okf/SPEC.md`](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+> **Spec compatibility:** OKF v0.2. See [OKF v0.2 SPEC](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md) for the bundle structure, frontmatter vocabulary, and validation rules this skill enforces.
 
 ## For consumers of the skill
 

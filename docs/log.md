@@ -36,3 +36,14 @@
   - README intro now leads with what OKF is and what this skill does for it (author/validate/migrate/read catalogs), not 'Go toolchain for v0.2'.
   - Spec version moved out of the lead and into a dedicated 'Spec compatibility: OKF v0.2' callout below the intro — visible but not in the headline.
 - **No source changes, no release republish** — README and About are not shipped in the archive (which contains only SKILL.md + scripts/).
+
+## 2026-08-24
+
+- **Released v0.2.0** (`agent:dave`) — first stable cut of the OKF skill.
+  - Tag: `v0.2.0` at `a4af09a` (annotated). Pushed to origin. Release workflow ran all 6 matrix legs in ~18s, all green.
+  - Binaries are byte-equivalent to v0.2.0-alpha (no source changes in this cycle); promotion is purely a stability + docs milestone.
+  - Hand-written release notes attached via `gh release edit --notes-file` (~4KB; covers archive layout, install for OpenClaw + Claude Code, binary-by-binary summary, pre-flight verification, full SHA256 table).
+  - Pre-flight: `make test` 6/6 green; `okf-validate docs/` 0/0/0; `okf-check-links docs/` 0 broken; `okf-validate examples/example-bundle` conformant.
+  - Cross-archive verification: SKILL.md and legacy bash scripts byte-identical across all 4 tarballs (md5 match); `file` confirms correct architecture per platform.
+  - SHA256s: linux/amd64=`e3ddc302...` · linux/arm64=`bf7a38f3...` · darwin/amd64=`d518a8f8...` · darwin/arm64=`4145d193...` · windows/amd64=`ba4b1114...` · windows/arm64=`d87e759d...`.
+  - Published at <https://github.com/eli-l/okf-builder/releases/tag/v0.2.0>.

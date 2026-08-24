@@ -42,23 +42,13 @@ esac
 EXT=""
 [[ "$OS" == "windows" ]] && EXT=".exe"
 
-# Prefer gvm-managed Go and pin to the exact patch required by src/go.mod.
-# We avoid sourcing gvm directly because its helper scripts use `set -u`
-# and reference several unbound env vars; just point PATH at the gvm Go
-# install instead.
-#
-# Try the exact required version first, then fall back to the newest
-# installed 1.26.x so the script keeps working as 1.26.7 / 1.26.8 / ...
-# get released without a script update.
-GVM_GO_BIN=""
-for candidate in "$HOME/.gvm/gos/go1.26.6/bin" \
-                   $(ls -d "$HOME/.gvm/gos"/go1.26.*/bin 2>/dev/null | sort -rV); do
-  if [[ -x "$candidate/go" ]]; then
-    GVM_GO_BIN="$candidate"
-    break
-  fi
-done
-if [[ -n "$GVM_GO_BIN" ]]; then
+# Prefer gvm-managed Go (e.g. go1.26.6) if available; fall back to whatever
+# `go` is on PATH. CI installs go1.26 via actions/setup-go, but local
+# developers usually have a different default. We avoid sourcing gvm
+# directly because its helper scripts use `set -u` and reference several
+# unbound env vars; just point PATH at the gvm Go install instead.
+GVM_GO_BIN="$HOME/.gvm/gos/go1.26.6/bin"
+if [[ -x "$GVM_GO_BIN/go" ]]; then
   export PATH="$GVM_GO_BIN:$PATH"
 fi
 
@@ -76,7 +66,7 @@ trap 'rm -rf "$STAGING"' EXIT
 ROOT="okf-builder_${VERSION}_${OS}_${ARCH}"
 
 echo "==> cross-compiling ${OS}/${ARCH} (CGO disabled, stripped)"
-echo "    go: $(go version) (required by src/go.mod: go 1.26.6)"
+echo "    go: $(go version)"
 (
   cd src
   for bin in okf-validate okf-regenerate-index okf-check-links okf-migrate-v01-to-v02; do
